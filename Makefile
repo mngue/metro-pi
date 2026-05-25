@@ -15,7 +15,7 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=$(SCRIPT_DIR)
 EnvironmentFile=$(SCRIPT_DIR)/.env
-ExecStart=/usr/bin/python3 $(SCRIPT_DIR)/metro-display.py $(LED_FLAGS)
+ExecStart=/usr/bin/python3 $(SCRIPT_DIR)/src/metro-display.py $(LED_FLAGS)
 Restart=on-failure
 RestartSec=10
 
@@ -36,7 +36,7 @@ install-pi: ## Install Python deps for Pi (installs system packages first)
 
 run: ## Run the metro display
 	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
-	exec sudo -E python3 "$(SCRIPT_DIR)/metro-display.py" $(LED_FLAGS)
+	exec sudo -E python3 "$(SCRIPT_DIR)/src/metro-display.py" $(LED_FLAGS)
 
 service-install: ## Install and enable the systemd service
 	@echo "Installing $(SERVICE_NAME) service..."

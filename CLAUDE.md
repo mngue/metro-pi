@@ -54,7 +54,7 @@ Copy `.env.example` to `.env`. Required keys: `WMATA_KEY`, `OPENWEATHER_KEY`, `N
 The Pi requires `sudo` for GPIO access. `venv/bin/python3` must be used explicitly since `sudo` drops `PATH`:
 
 ```bash
-sudo venv/bin/python3 metro-display.py --led-gpio-mapping adafruit-hat
+sudo venv/bin/python3 src/metro-display.py --led-gpio-mapping adafruit-hat
 ```
 
 `make run` handles this automatically.

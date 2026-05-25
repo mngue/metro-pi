@@ -27,6 +27,9 @@ dev = [
 py-modules = ["base", "trains", "weather", "news", "data_store"]
 # metro-display.py excluded — hyphenated names aren't valid Python module identifiers
 
+[tool.setuptools.package-dir]
+"" = "src"
+
 # Running the display requires sudo for GPIO access.
 # Use the venv Python explicitly since sudo drops PATH:
 #   sudo venv/bin/python3 metro-display.py --led-gpio-mapping adafruit-hat
