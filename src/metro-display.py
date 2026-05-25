@@ -136,8 +136,9 @@ class MetroDisplay(Base):
 
                 if weather is not None:
                     # Weather description ticker
+                    weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°"
                     weather_len = graphics.DrawText(
-                        self.canvas, body_font, weather_x_pos, 23, orange, weather['weather']
+                        self.canvas, body_font, weather_x_pos, 23, orange, weather_str
                     )
                     if weather_len > self.canvas.width:
                         if weather_x_pos == 0:
@@ -151,7 +152,7 @@ class MetroDisplay(Base):
                     if weather_x_pos + weather_len < 0 and weather_len > self.canvas.width:
                         weather_x_pos = 0
                         weather_loop_0 = time.time()
-                        graphics.DrawText(self.canvas, body_font, weather_x_pos, 23, orange, weather['weather'])
+                        graphics.DrawText(self.canvas, body_font, weather_x_pos, 23, orange, weather_str)
 
                     # Alert ticker
                     alert_len = graphics.DrawText(

@@ -1,4 +1,4 @@
-.PHONY: install install-pi run service-install service-uninstall service-status service-logs help
+.PHONY: install install-pi test run service-install service-uninstall service-status service-logs help
 
 SCRIPT_DIR    := $(CURDIR)
 SERVICE_NAME  := metro-display
@@ -28,11 +28,18 @@ help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*##"}; {printf "  %-20s %s\n", $$1, $$2}'
 
 install: ## Install Python deps for Mac/dev
-	pip install -e ".[dev]"
+	python3 -m venv venv
+	venv/bin/pip install --upgrade pip -q
+	venv/bin/pip install -e ".[dev]"
 
 install-pi: ## Install Python deps for Pi (installs system packages first)
 	sudo apt-get install python-dev-is-python3 python3-pil cython3
-	pip install -e ".[pi]"
+	python3 -m venv venv
+	venv/bin/pip install --upgrade pip -q
+	venv/bin/pip install -e ".[pi]"
+
+test: ## Run all tests
+	venv/bin/pytest
 
 run: ## Run the metro display
 	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \

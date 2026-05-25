@@ -18,7 +18,7 @@ class Weather:
                     'lon': coords[1],
                     'appid': OPENWEATHER_KEY,
                     'units': 'imperial',
-                    'exclude': 'minutely,hourly,daily',
+                    'exclude': 'minutely,hourly',
                 },
             ).json()
             if len(response['current']['weather']) > 0:
@@ -34,11 +34,14 @@ class Weather:
                 )
             else:
                 alerts = ''
+            today = response.get('daily', [{}])[0]
             return {
                 'temp': round(response['current']['temp']),
                 'humidity': round(response['current']['humidity']),
                 'weather': weather,
                 'alert': alerts,
+                'high': round(today.get('temp', {}).get('max', 0)),
+                'low': round(today.get('temp', {}).get('min', 0)),
             }
         except Exception as e:
             print(e)

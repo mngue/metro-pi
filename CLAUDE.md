@@ -12,10 +12,10 @@ make install
 make install-pi
 
 # Run all tests
-pytest
+make test
 
 # Run a single test
-pytest tests/test_data_store.py::test_trains_fetcher_clears_error_on_recovery -v
+venv/bin/pytest tests/test_data_store.py::test_trains_fetcher_clears_error_on_recovery -v
 
 # Run on the Pi
 make run
