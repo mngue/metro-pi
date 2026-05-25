@@ -172,7 +172,7 @@ class MetroDisplay(Base):
                         alert_loop_0 = time.time()
                         graphics.DrawText(self.canvas, body_font, alert_x_pos, 30, orange, weather['alert'])
 
-                time.sleep(0.014)
+                time.sleep(0.0131)
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
             except Exception as e:
