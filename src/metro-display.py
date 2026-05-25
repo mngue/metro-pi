@@ -67,6 +67,8 @@ arr_font.LoadFont("fonts/tom-thumb.bdf")
 closed_font = graphics.Font()
 closed_font.LoadFont("fonts/9x15.bdf")
 
+SCROLL_PX_SEC = 76.3  # pixels per second — tune to taste
+
 class MetroDisplay(Base):
     def __init__(self, *args, **kwargs):
         super(MetroDisplay, self).__init__(*args, **kwargs)
@@ -79,25 +81,29 @@ class MetroDisplay(Base):
         WeatherFetcher(data_store).start()
         NewsFetcher(data_store).start()
 
-        weather_x_pos = 0
-        alert_x_pos = 0
-        news_x_pos = 0
-        weather_loop_0 = time.time()
-        alert_loop_0 = time.time()
-        news_loop_0 = time.time()
-        dim_loop_0 = time.time()
+        weather_x_pos = 0.0
+        alert_x_pos = 0.0
+        news_x_pos = 0.0
+        weather_loop_0 = time.monotonic()
+        alert_loop_0 = time.monotonic()
+        news_loop_0 = time.monotonic()
+        dim_loop_0 = time.monotonic()
+        last_tick = time.monotonic()
 
         self._check_dim_time()
 
         while True:
             try:
+                now = time.monotonic()
+                scroll_delta = SCROLL_PX_SEC * (now - last_tick)
+                last_tick = now
+
                 self.canvas.Clear()
                 self._draw_time()
 
                 # Check dim time every 2 minutes (cheap local computation)
-                dim_loop_1 = time.time()
-                if dim_loop_1 - dim_loop_0 >= 120.0:
-                    dim_loop_0 = dim_loop_1
+                if now - dim_loop_0 >= 120.0:
+                    dim_loop_0 = now
                     self._check_dim_time()
 
                 trains, trains_error = data_store.get_trains()
@@ -117,62 +123,58 @@ class MetroDisplay(Base):
 
                 # News ticker
                 if news:
-                    news_len = graphics.DrawText(self.canvas, news_font, news_x_pos, 39, orange, news)
+                    news_len = graphics.DrawText(self.canvas, news_font, int(news_x_pos), 39, orange, news)
                     if news_len > self.canvas.width:
-                        if news_x_pos == 0:
-                            news_loop_1 = time.time()
-                            if news_loop_1 - news_loop_0 >= 2.0:
-                                news_x_pos -= 1
+                        if news_x_pos >= 0:
+                            if now - news_loop_0 >= 2.0:
+                                news_x_pos -= scroll_delta
                         else:
-                            news_x_pos -= 1
+                            news_x_pos -= scroll_delta
                     else:
-                        news_x_pos = 0
+                        news_x_pos = 0.0
                     if news_error:
                         self._draw_error_dot(0, 34)
-                    if news_x_pos + news_len < 0 and news_len > self.canvas.width:
-                        news_x_pos = 0
-                        news_loop_0 = time.time()
-                        graphics.DrawText(self.canvas, news_font, news_x_pos, 39, orange, news)
+                    if int(news_x_pos) + news_len < 0 and news_len > self.canvas.width:
+                        news_x_pos = 0.0
+                        news_loop_0 = now
+                        graphics.DrawText(self.canvas, news_font, 0, 39, orange, news)
 
                 if weather is not None:
                     # Weather description ticker
                     weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°"
                     weather_len = graphics.DrawText(
-                        self.canvas, body_font, weather_x_pos, 23, orange, weather_str
+                        self.canvas, body_font, int(weather_x_pos), 23, orange, weather_str
                     )
                     if weather_len > self.canvas.width:
-                        if weather_x_pos == 0:
-                            weather_loop_1 = time.time()
-                            if weather_loop_1 - weather_loop_0 >= 2.0:
-                                weather_x_pos -= 1
+                        if weather_x_pos >= 0:
+                            if now - weather_loop_0 >= 2.0:
+                                weather_x_pos -= scroll_delta
                         else:
-                            weather_x_pos -= 1
+                            weather_x_pos -= scroll_delta
                     else:
-                        weather_x_pos = 0
-                    if weather_x_pos + weather_len < 0 and weather_len > self.canvas.width:
-                        weather_x_pos = 0
-                        weather_loop_0 = time.time()
-                        graphics.DrawText(self.canvas, body_font, weather_x_pos, 23, orange, weather_str)
+                        weather_x_pos = 0.0
+                    if int(weather_x_pos) + weather_len < 0 and weather_len > self.canvas.width:
+                        weather_x_pos = 0.0
+                        weather_loop_0 = now
+                        graphics.DrawText(self.canvas, body_font, 0, 23, orange, weather_str)
 
                     # Alert ticker
                     alert_len = graphics.DrawText(
-                        self.canvas, body_font, alert_x_pos, 30, orange, weather['alert']
+                        self.canvas, body_font, int(alert_x_pos), 30, orange, weather['alert']
                     )
                     if alert_len > self.canvas.width:
-                        if alert_x_pos == 0:
-                            alert_loop_1 = time.time()
-                            if alert_loop_1 - alert_loop_0 >= 2.0:
-                                alert_x_pos -= 1
+                        if alert_x_pos >= 0:
+                            if now - alert_loop_0 >= 2.0:
+                                alert_x_pos -= scroll_delta
                         else:
-                            alert_x_pos -= 1
+                            alert_x_pos -= scroll_delta
                     else:
-                        alert_x_pos = 0
-                    if alert_x_pos + alert_len < 0 and alert_len > self.canvas.width:
-                        alert_x_pos = 0
-                        alert_loop_0 = time.time()
-                        graphics.DrawText(self.canvas, body_font, alert_x_pos, 30, orange, weather['alert'])
+                        alert_x_pos = 0.0
+                    if int(alert_x_pos) + alert_len < 0 and alert_len > self.canvas.width:
+                        alert_x_pos = 0.0
+                        alert_loop_0 = now
+                        graphics.DrawText(self.canvas, body_font, 0, 30, orange, weather['alert'])
 
-                time.sleep(0.0131)
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
             except Exception as e:
