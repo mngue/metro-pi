@@ -47,25 +47,25 @@ def getHumidityColor(humidity):
 
 # --- Fonts ---
 time_font = graphics.Font()
-time_font.LoadFont("../../fonts/6x9.bdf")
+time_font.LoadFont("fonts/6x9.bdf")
 
 title_font = graphics.Font()
-title_font.LoadFont("../../fonts/5x8.bdf")
+title_font.LoadFont("fonts/5x8.bdf")
 
 news_font = graphics.Font()
-news_font.LoadFont("../../fonts/5x8.bdf")
+news_font.LoadFont("fonts/5x8.bdf")
 
 body_font = graphics.Font()
-body_font.LoadFont("../../fonts/5x8.bdf")
+body_font.LoadFont("fonts/5x8.bdf")
 
 b_font = graphics.Font()
-b_font.LoadFont("../../fonts/5x7.bdf")
+b_font.LoadFont("fonts/5x7.bdf")
 
 arr_font = graphics.Font()
-arr_font.LoadFont("../../fonts/tom-thumb.bdf")
+arr_font.LoadFont("fonts/tom-thumb.bdf")
 
 closed_font = graphics.Font()
-closed_font.LoadFont("../../fonts/9x15.bdf")
+closed_font.LoadFont("fonts/9x15.bdf")
 
 class MetroDisplay(Base):
     def __init__(self, *args, **kwargs):
