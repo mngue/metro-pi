@@ -1,0 +1,67 @@
+.PHONY: install install-pi run service-install service-uninstall service-status service-logs help
+
+SCRIPT_DIR    := $(CURDIR)
+SERVICE_NAME  := metro-display
+SERVICE_FILE  := /etc/systemd/system/$(SERVICE_NAME).service
+
+define SERVICE_UNIT
+[Unit]
+Description=Metro LED Panel Display
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$(SCRIPT_DIR)
+EnvironmentFile=$(SCRIPT_DIR)/.env
+ExecStart=/usr/bin/python3 $(SCRIPT_DIR)/metro-display.py --led-gpio-mapping adafruit-hat
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+endef
+export SERVICE_UNIT
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*##"}; {printf "  %-20s %s\n", $$1, $$2}'
+
+install: ## Install Python deps for Mac/dev
+	pip install -e ".[dev]"
+
+install-pi: ## Install Python deps for Pi (installs system packages first)
+	sudo apt-get install python-dev-is-python3 python3-pil cython3
+	pip install -e ".[pi]"
+
+run: ## Run the metro display
+	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
+	exec sudo -E python3 "$(SCRIPT_DIR)/metro-display.py" \
+	    --led-gpio-mapping adafruit-hat \
+	    --led-rows=32 --led-cols=64 --led-slowdown-gpio=2 --led-chain=3 \
+	    --led-pixel-mapper="V-mapper:Z" -b 90
+
+service-install: ## Install and enable the systemd service
+	@echo "Installing $(SERVICE_NAME) service..."
+	@echo "$$SERVICE_UNIT" | sudo tee "$(SERVICE_FILE)" > /dev/null
+	@sudo systemctl daemon-reload
+	@sudo systemctl enable "$(SERVICE_NAME)"
+	@sudo systemctl start "$(SERVICE_NAME)"
+	@echo ""
+	@echo "Done. Service installed and started."
+	@echo "  Status:  make service-status"
+	@echo "  Logs:    make service-logs"
+	@echo "  Stop:    sudo systemctl stop $(SERVICE_NAME)"
+
+service-uninstall: ## Stop, disable, and remove the systemd service
+	@echo "Removing $(SERVICE_NAME) service..."
+	@sudo systemctl stop "$(SERVICE_NAME)" 2>/dev/null || true
+	@sudo systemctl disable "$(SERVICE_NAME)" 2>/dev/null || true
+	@sudo rm -f "$(SERVICE_FILE)"
+	@sudo systemctl daemon-reload
+	@echo "Done. Service removed."
+
+service-status: ## Show systemd service status
+	systemctl status "$(SERVICE_NAME)"
+
+service-logs: ## Tail live service logs
+	journalctl -u "$(SERVICE_NAME)" -f
