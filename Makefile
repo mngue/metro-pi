@@ -3,6 +3,7 @@
 SCRIPT_DIR    := $(CURDIR)
 SERVICE_NAME  := metro-display
 SERVICE_FILE  := /etc/systemd/system/$(SERVICE_NAME).service
+LED_FLAGS     := --led-gpio-mapping adafruit-hat --led-rows=32 --led-cols=64 --led-slowdown-gpio=2 --led-chain=3 --led-pixel-mapper="V-mapper:Z" -b 90
 
 define SERVICE_UNIT
 [Unit]
@@ -14,7 +15,7 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=$(SCRIPT_DIR)
 EnvironmentFile=$(SCRIPT_DIR)/.env
-ExecStart=/usr/bin/python3 $(SCRIPT_DIR)/metro-display.py --led-gpio-mapping adafruit-hat  --led-rows=32 --led-cols=64 --led-slowdown-gpio=2 --led-chain=3 --led-pixel-mapper="V-mapper:Z" -b 90
+ExecStart=/usr/bin/python3 $(SCRIPT_DIR)/metro-display.py $(LED_FLAGS)
 Restart=on-failure
 RestartSec=10
 
@@ -35,10 +36,7 @@ install-pi: ## Install Python deps for Pi (installs system packages first)
 
 run: ## Run the metro display
 	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
-	exec sudo -E python3 "$(SCRIPT_DIR)/metro-display.py" \
-	    --led-gpio-mapping adafruit-hat \
-	    --led-rows=32 --led-cols=64 --led-slowdown-gpio=2 --led-chain=3 \
-	    --led-pixel-mapper="V-mapper:Z" -b 90
+	exec sudo -E python3 "$(SCRIPT_DIR)/metro-display.py" $(LED_FLAGS)
 
 service-install: ## Install and enable the systemd service
 	@echo "Installing $(SERVICE_NAME) service..."
