@@ -1,0 +1,245 @@
+#!/usr/bin/env python
+from dotenv import load_dotenv
+load_dotenv()  # must run before any module reads os.environ
+
+from base import Base
+from rgbmatrix import graphics
+import time
+import datetime
+from data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from PIL import Image
+
+# --- Display colors ---
+red     = graphics.Color(255, 0, 0)
+purple  = graphics.Color(155, 80, 255)
+date    = graphics.Color(255, 0, 255)
+orange  = graphics.Color(255, 128, 0)
+white   = graphics.Color(255, 255, 255)
+
+# Train line colors keyed by WMATA line code (moved from trains.py)
+rail_colors = {
+    "GR": graphics.Color(0, 255, 0),
+    "YL": graphics.Color(255, 255, 0),
+    "RD": graphics.Color(255, 0, 0),
+    "BL": graphics.Color(0, 0, 255),
+}
+
+# Temperature and humidity color helpers (moved from weather.py)
+_blue   = graphics.Color(77, 166, 255)
+_green  = graphics.Color(0, 255, 0)
+_yellow = graphics.Color(255, 255, 0)
+_orange = graphics.Color(255, 127, 0)
+
+def getTempColor(temp):
+    if temp < 55:
+        return _blue
+    elif temp <= 75:
+        return _green
+    elif temp <= 80:
+        return _yellow
+    elif temp <= 90:
+        return _orange
+    else:
+        return red
+
+def getHumidityColor(humidity):
+    return _green if humidity < 55 else _orange
+
+# --- Fonts ---
+time_font = graphics.Font()
+time_font.LoadFont("../../fonts/6x9.bdf")
+
+title_font = graphics.Font()
+title_font.LoadFont("../../fonts/5x8.bdf")
+
+news_font = graphics.Font()
+news_font.LoadFont("../../fonts/5x8.bdf")
+
+body_font = graphics.Font()
+body_font.LoadFont("../../fonts/5x8.bdf")
+
+b_font = graphics.Font()
+b_font.LoadFont("../../fonts/5x7.bdf")
+
+arr_font = graphics.Font()
+arr_font.LoadFont("../../fonts/tom-thumb.bdf")
+
+closed_font = graphics.Font()
+closed_font.LoadFont("../../fonts/9x15.bdf")
+
+class MetroDisplay(Base):
+    def __init__(self, *args, **kwargs):
+        super(MetroDisplay, self).__init__(*args, **kwargs)
+
+    def run(self):
+        self.canvas = self.matrix.CreateFrameCanvas()
+
+        data_store = DataStore()
+        TrainsFetcher(data_store).start()
+        WeatherFetcher(data_store).start()
+        NewsFetcher(data_store).start()
+
+        weather_x_pos = 0
+        alert_x_pos = 0
+        news_x_pos = 0
+        weather_loop_0 = time.time()
+        alert_loop_0 = time.time()
+        news_loop_0 = time.time()
+        dim_loop_0 = time.time()
+
+        self._check_dim_time()
+
+        while True:
+            try:
+                self.canvas.Clear()
+                self._draw_time()
+
+                # Check dim time every 2 minutes (cheap local computation)
+                dim_loop_1 = time.time()
+                if dim_loop_1 - dim_loop_0 >= 120.0:
+                    dim_loop_0 = dim_loop_1
+                    self._check_dim_time()
+
+                trains, trains_error = data_store.get_trains()
+                weather, weather_error = data_store.get_weather()
+                news, news_error = data_store.get_news()
+
+                if weather is not None:
+                    self._draw_weather(weather)
+                    if weather_error:
+                        self._draw_error_dot(44, 1)
+
+                if len(trains) > 0:
+                    self._draw_headers()
+                    self._draw_trains(trains)
+                    if trains_error:
+                        self._draw_error_dot(0, 42)
+
+                # News ticker
+                if news:
+                    news_len = graphics.DrawText(self.canvas, news_font, news_x_pos, 39, orange, news)
+                    if news_len > self.canvas.width:
+                        if news_x_pos == 0:
+                            news_loop_1 = time.time()
+                            if news_loop_1 - news_loop_0 >= 2.0:
+                                news_x_pos -= 1
+                        else:
+                            news_x_pos -= 1
+                    else:
+                        news_x_pos = 0
+                    if news_error:
+                        self._draw_error_dot(0, 34)
+                    if news_x_pos + news_len < 0 and news_len > self.canvas.width:
+                        news_x_pos = 0
+                        news_loop_0 = time.time()
+                        graphics.DrawText(self.canvas, news_font, news_x_pos, 39, orange, news)
+
+                if weather is not None:
+                    # Weather description ticker
+                    weather_len = graphics.DrawText(
+                        self.canvas, body_font, weather_x_pos, 23, orange, weather['weather']
+                    )
+                    if weather_len > self.canvas.width:
+                        if weather_x_pos == 0:
+                            weather_loop_1 = time.time()
+                            if weather_loop_1 - weather_loop_0 >= 2.0:
+                                weather_x_pos -= 1
+                        else:
+                            weather_x_pos -= 1
+                    else:
+                        weather_x_pos = 0
+                    if weather_x_pos + weather_len < 0 and weather_len > self.canvas.width:
+                        weather_x_pos = 0
+                        weather_loop_0 = time.time()
+                        graphics.DrawText(self.canvas, body_font, weather_x_pos, 23, orange, weather['weather'])
+
+                    # Alert ticker
+                    alert_len = graphics.DrawText(
+                        self.canvas, body_font, alert_x_pos, 30, orange, weather['alert']
+                    )
+                    if alert_len > self.canvas.width:
+                        if alert_x_pos == 0:
+                            alert_loop_1 = time.time()
+                            if alert_loop_1 - alert_loop_0 >= 2.0:
+                                alert_x_pos -= 1
+                        else:
+                            alert_x_pos -= 1
+                    else:
+                        alert_x_pos = 0
+                    if alert_x_pos + alert_len < 0 and alert_len > self.canvas.width:
+                        alert_x_pos = 0
+                        alert_loop_0 = time.time()
+                        graphics.DrawText(self.canvas, body_font, alert_x_pos, 30, orange, weather['alert'])
+
+                time.sleep(0.014)
+                self.canvas = self.matrix.SwapOnVSync(self.canvas)
+
+            except Exception as e:
+                print(e)
+
+    def _draw_weather(self, wthr):
+        temp_str = str(wthr['temp']) + "°F"
+        humidity_str = str(wthr['humidity']) + "%"
+        graphics.DrawText(self.canvas, b_font, 44, 7, getTempColor(wthr['temp']), temp_str)
+        graphics.DrawText(self.canvas, b_font, 47, 15, getHumidityColor(wthr['humidity']), humidity_str)
+
+    def _draw_time(self):
+        t = time.localtime()
+        current_date = time.strftime("%m/%d", t)
+        current_time = time.strftime("%I:%M:%S", t)
+        graphics.DrawText(self.canvas, body_font, 0, 7, date, current_date)
+        graphics.DrawText(self.canvas, body_font, 0, 15, purple, current_time.upper())
+
+    def _draw_error_dot(self, x, y):
+        """Draw a 2x2 red dot to indicate a background fetch error."""
+        for dx in range(2):
+            for dy in range(2):
+                self.canvas.SetPixel(x + dx, y + dy, 255, 0, 0)
+
+
+    def _draw_headers(self):
+        graphics.DrawText(self.canvas, title_font, 1, 48, red, "LN")
+        graphics.DrawText(self.canvas, title_font, 15, 48, red, "DEST")
+        graphics.DrawText(self.canvas, title_font, self.canvas.width - 15, 48, red, "MIN")
+
+    def _draw_closed(self):
+        graphics.DrawLine(self.canvas, 4, self.canvas.height / 4, self.canvas.width - 5, self.canvas.height / 4, purple)
+        graphics.DrawLine(self.canvas, 4, self.canvas.height / 2 - 2, self.canvas.width - 5, self.canvas.height / 2 - 2, purple)
+        graphics.DrawLine(self.canvas, 3, self.canvas.height / 4 + 1, 3, self.canvas.height / 2 - 3, purple)
+        graphics.DrawLine(self.canvas,
+            self.canvas.width - 4,
+            self.canvas.height / 4 + 1,
+            self.canvas.width - 4,
+            self.canvas.height / 2 - 3,
+            purple)
+        graphics.DrawText(self.canvas, closed_font, 5, self.canvas.height / 2 - 4, red, "CLOSED")
+
+    def _draw_trains(self, trains):
+        height = 55
+        for index, train in enumerate(trains[0:6]):
+            color = rail_colors.get(train['line'], white)
+            graphics.DrawLine(self.canvas, 1, height + (index * 8) - 6, 1, height + (index * 8) - 1, color)
+            graphics.DrawLine(self.canvas, 2, height + (index * 8) - 6, 2, height + (index * 8) - 1, color)
+            graphics.DrawText(
+                self.canvas, body_font, 4, height + (index * 8), orange, train['destination']
+            )
+            arr_time = train['arrival'] if train['arrival'] != "" else "DLY"
+            graphics.DrawText(
+                self.canvas, body_font, self.canvas.width - 15, height + (index * 8), orange, arr_time
+            )
+
+    def _check_dim_time(self):
+        now = datetime.datetime.now()
+        now_time = now.time()
+        weekday_dim_time = datetime.datetime(2020, 5, 13, 21, 30).time() # 9:30 PM
+        weekend_dim_time = datetime.datetime(2020, 5, 13, 22, 30).time() # 10:30 PM
+        lowlight_start = weekend_dim_time if now.isoweekday() in [5,6,7] else weekday_dim_time
+        lowlight_end = datetime.datetime(2020, 5, 13, 7, 30).time() # 7:30 AM
+        if (now_time > lowlight_start or now_time < lowlight_end):
+            self.matrix.brightness = 25
+        else:
+            self.matrix.brightness = 100
+
+if __name__ == "__main__":
+    metro_display = MetroDisplay()
+    metro_display.process()

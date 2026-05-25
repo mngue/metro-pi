@@ -1,0 +1,245 @@
+# tests/test_data_store.py
+import threading
+import time
+from unittest.mock import patch
+from data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+
+
+# --- Trains ---
+
+def test_get_trains_default_is_empty_list():
+    ds = DataStore()
+    data, error = ds.get_trains()
+    assert data == []
+    assert error == False
+
+
+def test_set_trains_stores_data_and_clears_error():
+    ds = DataStore()
+    trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
+    ds.set_trains_error()
+    ds.set_trains(trains)
+    data, error = ds.get_trains()
+    assert data == trains
+    assert error == False
+
+
+def test_set_trains_error_preserves_stale_data():
+    ds = DataStore()
+    trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
+    ds.set_trains(trains)
+    ds.set_trains_error()
+    data, error = ds.get_trains()
+    assert data == trains
+    assert error == True
+
+
+# --- Weather ---
+
+def test_get_weather_default_is_none():
+    ds = DataStore()
+    data, error = ds.get_weather()
+    assert data is None
+    assert error == False
+
+
+def test_set_weather_stores_data_and_clears_error():
+    ds = DataStore()
+    weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
+    ds.set_weather_error()
+    ds.set_weather(weather)
+    data, error = ds.get_weather()
+    assert data == weather
+    assert error == False
+
+
+def test_set_weather_error_preserves_stale_data():
+    ds = DataStore()
+    weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
+    ds.set_weather(weather)
+    ds.set_weather_error()
+    data, error = ds.get_weather()
+    assert data == weather
+    assert error == True
+
+
+# --- News ---
+
+def test_get_news_default_is_empty_string():
+    ds = DataStore()
+    data, error = ds.get_news()
+    assert data == ""
+    assert error == False
+
+
+def test_set_news_stores_data_and_clears_error():
+    ds = DataStore()
+    ds.set_news_error()
+    ds.set_news("Headline one. Headline two.")
+    data, error = ds.get_news()
+    assert data == "Headline one. Headline two."
+    assert error == False
+
+
+def test_set_news_error_preserves_stale_data():
+    ds = DataStore()
+    ds.set_news("Headline one. Headline two.")
+    ds.set_news_error()
+    data, error = ds.get_news()
+    assert data == "Headline one. Headline two."
+    assert error == True
+
+
+# --- Thread safety ---
+
+def test_concurrent_train_reads_and_writes_do_not_corrupt():
+    ds = DataStore()
+    failures = []
+
+    def writer():
+        for i in range(200):
+            ds.set_trains([{'line': 'RD', 'destination': 'test', 'arrival': str(i)}])
+
+    def reader():
+        for _ in range(200):
+            data, _ = ds.get_trains()
+            if not isinstance(data, list):
+                failures.append(f"Expected list, got {type(data)}")
+
+    t1 = threading.Thread(target=writer)
+    t2 = threading.Thread(target=reader)
+    t1.start(); t2.start()
+    t1.join(); t2.join()
+
+    assert failures == []
+
+
+# --- TrainsFetcher ---
+
+def test_trains_fetcher_stores_result_on_success():
+    ds = DataStore()
+    trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
+
+    with patch('data_store.Trains.get_predictions', return_value=trains):
+        fetcher = TrainsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_trains()
+    assert data == trains
+    assert error == False
+
+
+def test_trains_fetcher_sets_error_on_exception():
+    ds = DataStore()
+
+    with patch('data_store.Trains.get_predictions', side_effect=Exception("API down")):
+        fetcher = TrainsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_trains()
+    assert error == True
+
+
+def test_trains_fetcher_clears_error_on_recovery():
+    ds = DataStore()
+    trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
+
+    side_effects = [Exception("timeout"), trains]
+    with patch('data_store.Trains.get_predictions', side_effect=side_effects):
+        fetcher = TrainsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.25)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_trains()
+    assert data == trains
+    assert error == False
+
+
+# --- WeatherFetcher ---
+
+def test_weather_fetcher_stores_result_on_success():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+    weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
+
+    with patch('data_store.Trains.get_station_coords', return_value=coords), \
+         patch('data_store.Weather.get_weather', return_value=weather):
+        fetcher = WeatherFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_weather()
+    assert data == weather
+    assert error == False
+
+
+def test_weather_fetcher_sets_error_when_get_weather_returns_none():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+
+    with patch('data_store.Trains.get_station_coords', return_value=coords), \
+         patch('data_store.Weather.get_weather', return_value=None):
+        fetcher = WeatherFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_weather()
+    assert error == True
+
+
+def test_weather_fetcher_sets_error_when_coords_fail():
+    ds = DataStore()
+
+    with patch('data_store.Trains.get_station_coords', side_effect=Exception("no coords")):
+        fetcher = WeatherFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_weather()
+    assert error == True
+
+
+# --- NewsFetcher ---
+
+def test_news_fetcher_stores_result_on_success():
+    ds = DataStore()
+    headlines = "Headline one. Headline two."
+
+    with patch('data_store.News.get_news', return_value=headlines):
+        fetcher = NewsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_news()
+    assert data == headlines
+    assert error == False
+
+
+def test_news_fetcher_sets_error_on_exception():
+    ds = DataStore()
+
+    with patch('data_store.News.get_news', side_effect=Exception("503")):
+        fetcher = NewsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_news()
+    assert error == True
