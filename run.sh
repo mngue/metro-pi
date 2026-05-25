@@ -13,4 +13,5 @@ fi
 
 exec sudo -E python3 "$SCRIPT_DIR/metro-display.py" \
     --led-gpio-mapping adafruit-hat \
+    --led-rows=32 --led-cols=64 --led-slowdown-gpio=2 --led-chain=3 --led-pixel-mapper="V-mapper:Z" -b 90 \
     "$@"
