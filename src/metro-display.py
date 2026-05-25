@@ -67,7 +67,8 @@ arr_font.LoadFont("fonts/tom-thumb.bdf")
 closed_font = graphics.Font()
 closed_font.LoadFont("fonts/9x15.bdf")
 
-SCROLL_PX_SEC = 76.3  # pixels per second — tune to taste
+SCROLL_PX_SEC = 30    # pixels per second — tune to taste
+TARGET_FPS    = SCROLL_PX_SEC  # 1 pixel per frame = smooth scroll at this speed
 
 class MetroDisplay(Base):
     def __init__(self, *args, **kwargs):
@@ -176,6 +177,11 @@ class MetroDisplay(Base):
                         graphics.DrawText(self.canvas, body_font, 0, 30, orange, weather['alert'])
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
+
+                elapsed = time.monotonic() - now
+                remaining = (1.0 / TARGET_FPS) - elapsed
+                if remaining > 0:
+                    time.sleep(remaining)
 
             except Exception as e:
                 print(e)
