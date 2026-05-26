@@ -2,7 +2,7 @@
 import threading
 import time
 from unittest.mock import patch
-from data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
 
 
 # --- Trains ---
@@ -120,7 +120,7 @@ def test_trains_fetcher_stores_result_on_success():
     ds = DataStore()
     trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
 
-    with patch('data_store.Trains.get_predictions', return_value=trains):
+    with patch('metro_display.data_store.Trains.get_predictions', return_value=trains):
         fetcher = TrainsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -135,7 +135,7 @@ def test_trains_fetcher_stores_result_on_success():
 def test_trains_fetcher_sets_error_on_exception():
     ds = DataStore()
 
-    with patch('data_store.Trains.get_predictions', side_effect=Exception("API down")):
+    with patch('metro_display.data_store.Trains.get_predictions', side_effect=Exception("API down")):
         fetcher = TrainsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -151,7 +151,7 @@ def test_trains_fetcher_clears_error_on_recovery():
     trains = [{'line': 'RD', 'destination': 'Shady Grove', 'arrival': '3'}]
 
     side_effects = [Exception("timeout"), trains]
-    with patch('data_store.Trains.get_predictions', side_effect=side_effects):
+    with patch('metro_display.data_store.Trains.get_predictions', side_effect=side_effects):
         fetcher = TrainsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.25)
@@ -170,8 +170,8 @@ def test_weather_fetcher_stores_result_on_success():
     coords = [38.897, -77.007]
     weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
 
-    with patch('data_store.Trains.get_station_coords', return_value=coords), \
-         patch('data_store.Weather.get_weather', return_value=weather):
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Weather.get_weather', return_value=weather):
         fetcher = WeatherFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -187,8 +187,8 @@ def test_weather_fetcher_sets_error_when_get_weather_returns_none():
     ds = DataStore()
     coords = [38.897, -77.007]
 
-    with patch('data_store.Trains.get_station_coords', return_value=coords), \
-         patch('data_store.Weather.get_weather', return_value=None):
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Weather.get_weather', return_value=None):
         fetcher = WeatherFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -202,7 +202,7 @@ def test_weather_fetcher_sets_error_when_get_weather_returns_none():
 def test_weather_fetcher_sets_error_when_coords_fail():
     ds = DataStore()
 
-    with patch('data_store.Trains.get_station_coords', side_effect=Exception("no coords")):
+    with patch('metro_display.data_store.Trains.get_station_coords', side_effect=Exception("no coords")):
         fetcher = WeatherFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -219,7 +219,7 @@ def test_news_fetcher_stores_result_on_success():
     ds = DataStore()
     headlines = "Headline one. Headline two."
 
-    with patch('data_store.News.get_news', return_value=headlines):
+    with patch('metro_display.data_store.News.get_news', return_value=headlines):
         fetcher = NewsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -234,7 +234,7 @@ def test_news_fetcher_stores_result_on_success():
 def test_news_fetcher_sets_error_on_exception():
     ds = DataStore()
 
-    with patch('data_store.News.get_news', side_effect=Exception("503")):
+    with patch('metro_display.data_store.News.get_news', side_effect=Exception("503")):
         fetcher = NewsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)

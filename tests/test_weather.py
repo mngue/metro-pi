@@ -1,6 +1,6 @@
 # tests/test_weather.py
 from unittest.mock import patch
-from weather import Weather
+from metro_display.weather import Weather
 
 
 def test_get_weather_returns_plain_ints_not_color_objects():
@@ -12,7 +12,7 @@ def test_get_weather_returns_plain_ints_not_color_objects():
         },
         'daily': [{'temp': {'max': 80.6, 'min': 61.2}}],
     }
-    with patch('weather.requests.get') as mock_get:
+    with patch('metro_display.weather.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Weather().get_weather([38.897, -77.007])
 
@@ -40,7 +40,7 @@ def test_get_weather_includes_alert_when_present():
         'daily': [{'temp': {'max': 98.0, 'min': 75.0}}],
         'alerts': [{'event': 'Tornado Warning', 'description': 'Take shelter immediately.'}],
     }
-    with patch('weather.requests.get') as mock_get:
+    with patch('metro_display.weather.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Weather().get_weather([38.897, -77.007])
 
@@ -56,7 +56,7 @@ def test_get_weather_includes_high_low():
         },
         'daily': [{'temp': {'max': 78.9, 'min': 55.1}}],
     }
-    with patch('weather.requests.get') as mock_get:
+    with patch('metro_display.weather.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Weather().get_weather([38.897, -77.007])
 
@@ -67,6 +67,6 @@ def test_get_weather_includes_high_low():
 
 
 def test_get_weather_returns_none_on_exception():
-    with patch('weather.requests.get', side_effect=Exception("timeout")):
+    with patch('metro_display.weather.requests.get', side_effect=Exception("timeout")):
         result = Weather().get_weather([38.897, -77.007])
     assert result is None

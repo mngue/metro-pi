@@ -1,6 +1,6 @@
 # tests/test_trains.py
 from unittest.mock import patch
-from trains import Trains
+from metro_display.trains import Trains
 
 
 def test_get_predictions_returns_line_code_not_color_object():
@@ -11,7 +11,7 @@ def test_get_predictions_returns_line_code_not_color_object():
             {'Line': 'No', 'DestinationName': 'No Passenger', 'Destination': 'No Psngr', 'Min': ''},
         ]
     }
-    with patch('trains.requests.get') as mock_get:
+    with patch('metro_display.trains.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Trains.get_predictions()
 
@@ -23,20 +23,20 @@ def test_get_predictions_returns_line_code_not_color_object():
 
 
 def test_get_predictions_returns_empty_list_on_exception():
-    with patch('trains.requests.get', side_effect=Exception("timeout")):
+    with patch('metro_display.trains.requests.get', side_effect=Exception("timeout")):
         result = Trains.get_predictions()
     assert result == []
 
 
 def test_get_station_coords_returns_lat_lon():
     mock_response = {'Lat': 38.897, 'Lon': -77.007, 'Name': 'Foggy Bottom'}
-    with patch('trains.requests.get') as mock_get:
+    with patch('metro_display.trains.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Trains.get_station_coords()
     assert result == [38.897, -77.007]
 
 
 def test_get_station_coords_returns_empty_list_on_exception():
-    with patch('trains.requests.get', side_effect=Exception("timeout")):
+    with patch('metro_display.trains.requests.get', side_effect=Exception("timeout")):
         result = Trains.get_station_coords()
     assert result == []

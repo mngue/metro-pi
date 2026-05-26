@@ -1,4 +1,6 @@
 .env
+.claude/
+.worktrees/
 venv/
 __pycache__/
 *.pyc
