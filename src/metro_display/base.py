@@ -1,10 +1,6 @@
 from rgbmatrix import RGBMatrix, RGBMatrixOptions
 import argparse
-import time
 import sys
-import os
-
-# sys.path.append(os.path.abspath(os.path.dirname(__file__) + '/..'))
 
 class Base(object):
     def __init__(self, *args, **kwargs):

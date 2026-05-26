@@ -29,32 +29,32 @@ make service-uninstall
 
 ## Architecture
 
-**The key constraint:** `rgbmatrix` is a Pi-only C++ extension unavailable on Mac. All data modules (`trains.py`, `weather.py`, `news.py`) are deliberately decoupled from it — they return plain Python dicts/lists. Only `metro-display.py` and `base.py` import `rgbmatrix`, which is why tests run on Mac without mocking the hardware.
+**The key constraint:** `rgbmatrix` is a Pi-only C++ extension unavailable on Mac. All data modules (`metro_display/trains.py`, `metro_display/weather.py`, `metro_display/news.py`) are deliberately decoupled from it — they return plain Python dicts/lists. Only `metro_display/app.py` and `metro_display/base.py` import `rgbmatrix`, which is why tests run on Mac without mocking the hardware.
 
 **Two-layer design:**
-- **Data layer** (`trains.py`, `weather.py`, `news.py`) — pure HTTP fetching, no display concerns. Return plain Python data or raise exceptions.
-- **Display layer** (`metro-display.py`) — owns all `rgbmatrix` imports, color definitions, font loading, and rendering. Reads from `DataStore` each frame.
+- **Data layer** (`metro_display/trains.py`, `metro_display/weather.py`, `metro_display/news.py`) — pure HTTP fetching, no display concerns. Return plain Python data; failures are represented as empty list/string or `None` depending on the source.
+- **Display layer** (`metro_display/app.py`) — owns all `rgbmatrix` imports, color definitions, font loading, and rendering. Reads from `DataStore` each frame.
 
-**Threading model:** Three daemon threads (`TrainsFetcher`, `WeatherFetcher`, `NewsFetcher` in `data_store.py`) fetch data on independent intervals (10s / 120s / 18000s) and write to a shared `DataStore`. The render loop in `metro-display.py` reads from `DataStore` ~70fps without blocking on network. Each data source has its own `threading.Lock`; `get_*()` returns `(data, error_bool)` in one atomic operation.
+**Threading model:** Three daemon threads (`TrainsFetcher`, `WeatherFetcher`, `NewsFetcher` in `metro_display/data_store.py`) fetch data on independent intervals (10s / 120s / 18000s) and write to a shared `DataStore`. The render loop in `metro_display/app.py` reads from `DataStore` ~30fps without blocking on network. Each data source has its own `threading.Lock`; `get_*()` returns `(data, error_bool)` in one atomic operation.
 
 **Error visibility:** When a fetcher fails, `set_*_error()` sets the error flag but preserves stale data. The render loop draws a 2×2 red pixel (`_draw_error_dot`) at a fixed coordinate per source to signal the failure without clearing the display.
 
-**`base.py`** — thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` extends it; `metro-display.process()` is the entry point.
+**`metro_display/base.py`** — thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` extends it; `python -m metro_display` is the entry point.
 
-**Font loading** uses `FONTS_DIR` env var (defaults to `../../fonts` relative to `metro-display.py`, which is the standard `rpi-rgb-led-matrix` install location). Override in `.env` if fonts live elsewhere.
+**Font loading** uses `FONTS_DIR` env var, defaulting to the bundled `fonts/` directory. Override in `.env` if fonts live elsewhere.
 
 ## Environment
 
 Copy `.env.example` to `.env`. Required keys: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`. Optional: `WMATA_STATION_CODE` (default `E02`), `FONTS_DIR`.
 
-`make run` loads `.env` and runs `sudo -E python3` to preserve the environment through privilege escalation. The systemd service uses `EnvironmentFile=` for the same reason.
+`make run` loads `.env` and runs `sudo -E env PYTHONPATH=src python3 -m metro_display` to preserve the environment through privilege escalation and make the `src/` package importable. The systemd service uses `EnvironmentFile=` and `PYTHONPATH` for the same reason.
 
 ## Pi Deployment
 
-The Pi requires `sudo` for GPIO access. `venv/bin/python3` must be used explicitly since `sudo` drops `PATH`:
+The Pi requires `sudo` for GPIO access. When running manually from a checkout, preserve the environment and point Python at `src/`:
 
 ```bash
-sudo venv/bin/python3 src/metro-display.py --led-gpio-mapping adafruit-hat
+sudo -E env PYTHONPATH=src python3 -m metro_display --led-gpio-mapping adafruit-hat
 ```
 
 `make run` handles this automatically.

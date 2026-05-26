@@ -1,9 +1,9 @@
 # data_store.py
 import threading
 import time
-from trains import Trains
-from weather import Weather
-from news import News
+from metro_display.news import News
+from metro_display.trains import Trains
+from metro_display.weather import Weather
 
 
 class DataStore:

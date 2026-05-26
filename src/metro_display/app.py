@@ -1,13 +1,14 @@
 #!/usr/bin/env python
+import os
+import datetime
+import time
+
 from dotenv import load_dotenv
 load_dotenv()  # must run before any module reads os.environ
 
-from base import Base
+from metro_display.base import Base
 from rgbmatrix import graphics
-import time
-import datetime
-from data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
-from PIL import Image
+from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
 
 # --- Display colors ---
 red     = graphics.Color(255, 0, 0)
@@ -45,27 +46,26 @@ def getTempColor(temp):
 def getHumidityColor(humidity):
     return _green if humidity < 55 else _orange
 
+def _font_path(filename):
+    return os.path.join(os.environ.get("FONTS_DIR", "fonts"), filename)
+
+
 # --- Fonts ---
-time_font = graphics.Font()
-time_font.LoadFont("fonts/6x9.bdf")
 
 title_font = graphics.Font()
-title_font.LoadFont("fonts/5x8.bdf")
+title_font.LoadFont(_font_path("5x8.bdf"))
 
 news_font = graphics.Font()
-news_font.LoadFont("fonts/5x8.bdf")
+news_font.LoadFont(_font_path("5x8.bdf"))
 
 body_font = graphics.Font()
-body_font.LoadFont("fonts/5x8.bdf")
+body_font.LoadFont(_font_path("5x8.bdf"))
 
 b_font = graphics.Font()
-b_font.LoadFont("fonts/5x7.bdf")
-
-arr_font = graphics.Font()
-arr_font.LoadFont("fonts/tom-thumb.bdf")
+b_font.LoadFont(_font_path("5x7.bdf"))
 
 closed_font = graphics.Font()
-closed_font.LoadFont("fonts/9x15.bdf")
+closed_font.LoadFont(_font_path("9x15.bdf"))
 
 SCROLL_PX_SEC = 30    # pixels per second — tune to taste
 TARGET_FPS    = SCROLL_PX_SEC  # 1 pixel per frame = smooth scroll at this speed
@@ -249,6 +249,10 @@ class MetroDisplay(Base):
         else:
             self.matrix.brightness = 100
 
-if __name__ == "__main__":
+def main():
     metro_display = MetroDisplay()
     metro_display.process()
+
+
+if __name__ == "__main__":
+    main()
