@@ -24,6 +24,19 @@ def test_cat_animation_walks_across_alert_row():
     assert all(25 <= y <= 31 for _x, y, _r, _g, _b in first)
 
 
+def test_cat_animation_reads_as_cat_not_fish():
+    pixels = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
+    orange_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 128, 0)]
+    eye_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 255, 255)]
+    tail_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 0, 255)]
+
+    assert len(eye_pixels) == 2
+    assert min(y for _x, y in orange_pixels) == 25
+    assert max(x for x, _y in tail_pixels) < min(x for x, _y in eye_pixels)
+    assert max(x for x, _y in orange_pixels) - min(x for x, _y in orange_pixels) >= 7
+    assert max(y for _x, y in orange_pixels) - min(y for _x, y in orange_pixels) <= 4
+
+
 def test_weather_animation_cycles_tiny_weather_icons():
     sun = no_alert_animation_pixels("weather", now=0.0, canvas_width=64)
     cloud = no_alert_animation_pixels("weather", now=3.0, canvas_width=64)
