@@ -197,13 +197,8 @@ def test_pollen_absent_when_open_meteo_fails():
     owm_mock = MagicMock()
     owm_mock.json.return_value = _owm_response()
 
-    def side_effects(*args, **kwargs):
-        # First call (OWM) succeeds; second call (Open-Meteo) raises
-        if 'openweathermap' in args[0]:
-            return owm_mock
-        raise Exception("network error")
-
-    with patch('metro_display.weather.requests.get', side_effect=side_effects):
+    with patch('metro_display.weather.requests.get',
+               side_effect=[owm_mock, Exception("network error")]):
         result = Weather().get_weather([38.897, -77.007])
 
     assert result is not None
@@ -231,3 +226,4 @@ def test_pollen_handles_short_array():
     # Should not raise; pollen key should be present
     assert result is not None
     assert 'pollen' in result
+    assert result['pollen'] == 'LOW'

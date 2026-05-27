@@ -72,7 +72,7 @@ class Weather:
                     'latitude': coords[0],
                     'longitude': coords[1],
                     'hourly': ','.join(_POLLEN_TYPES),
-                    'forecast_days': 1,
+                    'forecast_days': 1,  # today only — 24 hourly slots
                 },
             ).json()
             hourly = pollen_resp.get('hourly', {})
@@ -80,7 +80,7 @@ class Weather:
             for t in _POLLEN_TYPES:
                 arr = hourly.get(t, [])
                 values.append((arr[hour_idx] if hour_idx < len(arr) else 0) or 0)
-            result['pollen'] = _pollen_label(max(values))
+            result['pollen'] = _pollen_label(max(values or [0]))
         except Exception as e:
             print(f"pollen fetch error: {e}")
 

@@ -142,7 +142,8 @@ class MetroDisplay(Base):
 
                 if weather is not None:
                     # Weather description ticker
-                    weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°"
+                    pollen_str = f"  Pollen:{weather['pollen']}" if 'pollen' in weather else ""
+                    weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°{pollen_str}"
                     weather_len = graphics.DrawText(
                         self.canvas, body_font, int(weather_x_pos), 23, orange, weather_str
                     )
