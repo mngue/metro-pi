@@ -1,4 +1,4 @@
-.PHONY: install install-pi test run service-install service-uninstall service-status service-logs help
+.PHONY: install install-pi test run service-install service-uninstall service-restart service-status service-logs help
 
 SCRIPT_DIR    := $(CURDIR)
 SERVICE_NAME  := metro-display
@@ -67,6 +67,10 @@ service-uninstall: ## Stop, disable, and remove the systemd service
 	@sudo rm -f "$(SERVICE_FILE)"
 	@sudo systemctl daemon-reload
 	@echo "Done. Service removed."
+
+service-restart: ## Restart the systemd service
+  make service-uninstall
+	make service-install
 
 service-status: ## Show systemd service status
 	systemctl status "$(SERVICE_NAME)"
