@@ -9,6 +9,7 @@ load_dotenv()  # must run before any module reads os.environ
 from metro_display.base import Base
 from rgbmatrix import graphics
 from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from metro_display.no_alert_animation import animation_from_env, no_alert_animation_pixels
 
 # --- Display colors ---
 red     = graphics.Color(255, 0, 0)
@@ -90,6 +91,7 @@ class MetroDisplay(Base):
         news_loop_0 = time.monotonic()
         dim_loop_0 = time.monotonic()
         last_tick = time.monotonic()
+        no_alert_animation = animation_from_env()
 
         self._check_dim_time()
 
@@ -160,22 +162,26 @@ class MetroDisplay(Base):
                         weather_loop_0 = now
                         graphics.DrawText(self.canvas, body_font, 0, 23, orange, weather_str)
 
-                    # Alert ticker
-                    alert_len = graphics.DrawText(
-                        self.canvas, body_font, int(alert_x_pos), 30, orange, weather['alert']
-                    )
-                    if alert_len > self.canvas.width:
-                        if alert_x_pos >= 0:
-                            if now - alert_loop_0 >= 2.0:
+                    # Alert ticker, or a tiny idle animation when there are no alerts.
+                    if weather['alert']:
+                        alert_len = graphics.DrawText(
+                            self.canvas, body_font, int(alert_x_pos), 30, orange, weather['alert']
+                        )
+                        if alert_len > self.canvas.width:
+                            if alert_x_pos >= 0:
+                                if now - alert_loop_0 >= 2.0:
+                                    alert_x_pos -= scroll_delta
+                            else:
                                 alert_x_pos -= scroll_delta
                         else:
-                            alert_x_pos -= scroll_delta
+                            alert_x_pos = 0.0
+                        if int(alert_x_pos) + alert_len < 0 and alert_len > self.canvas.width:
+                            alert_x_pos = 0.0
+                            alert_loop_0 = now
+                            graphics.DrawText(self.canvas, body_font, 0, 30, orange, weather['alert'])
                     else:
                         alert_x_pos = 0.0
-                    if int(alert_x_pos) + alert_len < 0 and alert_len > self.canvas.width:
-                        alert_x_pos = 0.0
-                        alert_loop_0 = now
-                        graphics.DrawText(self.canvas, body_font, 0, 30, orange, weather['alert'])
+                        self._draw_no_alert_animation(no_alert_animation, now)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
@@ -205,6 +211,10 @@ class MetroDisplay(Base):
         for dx in range(2):
             for dy in range(2):
                 self.canvas.SetPixel(x + dx, y + dy, 255, 0, 0)
+
+    def _draw_no_alert_animation(self, animation, now):
+        for x, y, r, g, b in no_alert_animation_pixels(animation, now, self.canvas.width):
+            self.canvas.SetPixel(x, y, r, g, b)
 
 
     def _draw_headers(self):
