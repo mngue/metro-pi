@@ -28,13 +28,28 @@ def test_cat_animation_reads_as_cat_not_fish():
     pixels = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
     orange_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 128, 0)]
     eye_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 255, 255)]
-    tail_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 0, 255)]
+    magenta_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 0, 255)]
 
     assert len(eye_pixels) == 2
     assert min(y for _x, y in orange_pixels) == 25
-    assert max(x for x, _y in tail_pixels) < min(x for x, _y in eye_pixels)
+    assert magenta_pixels == []
+    assert min(x for x, _y in orange_pixels) < min(x for x, _y in eye_pixels)
     assert max(x for x, _y in orange_pixels) - min(x for x, _y in orange_pixels) >= 7
     assert max(y for _x, y in orange_pixels) - min(y for _x, y in orange_pixels) <= 4
+
+
+def test_cat_tail_points_up_and_flicks_slightly():
+    first = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
+    second = no_alert_animation_pixels("cat", now=0.3, canvas_width=64)
+
+    first_tail = {(x, y) for x, y, r, g, b in first if x <= 1 and (r, g, b) == (255, 128, 0)}
+    second_tail = {(x, y) for x, y, r, g, b in second if x <= 4 and (r, g, b) == (255, 128, 0)}
+
+    assert first_tail
+    assert second_tail
+    assert min(y for _x, y in first_tail) == 25
+    assert max(y for _x, y in first_tail) > min(y for _x, y in first_tail)
+    assert first_tail != second_tail
 
 
 def test_weather_animation_cycles_tiny_weather_icons():
