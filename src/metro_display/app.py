@@ -147,7 +147,7 @@ class MetroDisplay(Base):
                     pollen_str = f"  Pollen:{weather['pollen']}" if 'pollen' in weather else ""
                     weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°{pollen_str}"
                     weather_len = graphics.DrawText(
-                        self.canvas, body_font, int(weather_x_pos), 23, orange, weather_str
+                        self.canvas, b_font, int(weather_x_pos), 22, orange, weather_str
                     )
                     if weather_len > self.canvas.width:
                         if weather_x_pos >= 0:
@@ -196,15 +196,15 @@ class MetroDisplay(Base):
     def _draw_weather(self, wthr):
         temp_str = str(wthr['temp']) + "°F"
         humidity_str = str(wthr['humidity']) + "%"
-        graphics.DrawText(self.canvas, b_font, 44, 7, getTempColor(wthr['temp']), temp_str)
-        graphics.DrawText(self.canvas, b_font, 47, 15, getHumidityColor(wthr['humidity']), humidity_str)
+        graphics.DrawText(self.canvas, b_font, 44, 6, getTempColor(wthr['temp']), temp_str)
+        graphics.DrawText(self.canvas, b_font, 47, 14, getHumidityColor(wthr['humidity']), humidity_str)
 
     def _draw_time(self):
         t = time.localtime()
         current_date = time.strftime("%m/%d", t)
         current_time = time.strftime("%I:%M:%S", t)
-        graphics.DrawText(self.canvas, body_font, 0, 7, date, current_date)
-        graphics.DrawText(self.canvas, body_font, 0, 15, purple, current_time.upper())
+        graphics.DrawText(self.canvas, b_font, 0, 6, date, current_date)
+        graphics.DrawText(self.canvas, b_font, 0, 14, purple, current_time.upper())
 
     def _draw_error_dot(self, x, y):
         """Draw a 2x2 red dot to indicate a background fetch error."""
