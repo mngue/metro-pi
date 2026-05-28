@@ -3,7 +3,7 @@ import os
 
 ANIMATION_ENV = "NO_ALERT_ANIMATION"
 DEFAULT_ANIMATION = "cat"
-ALERT_ANIMATION_Y = 28
+ALERT_ANIMATION_Y = 26
 
 _ALIASES = {
     "": DEFAULT_ANIMATION,
@@ -20,16 +20,22 @@ _ALIASES = {
 
 _CAT_FRAMES = [
     (
-        "  |     /\\ /\\",
-        "  |____( oo)",
-        "    |____| ",
-        "    /   /  ",
+        "   |       /\\ /\\ ",
+        "   |      ( oo )",
+        "   |______|    |",
+        "     |_________|",
+        "      /      /  ",
+        "     /      /   ",
+        "                ",
     ),
     (
-        "   |    /\\ /\\",
-        "  |____( oo)",
-        "    |____| ",
-        "     \\  \\  ",
+        "    |      /\\ /\\ ",
+        "   |      ( oo )",
+        "   |______|    |",
+        "     |_________|",
+        "       \\    \\   ",
+        "        \\    \\  ",
+        "                ",
     ),
 ]
 
