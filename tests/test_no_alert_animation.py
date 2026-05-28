@@ -21,7 +21,17 @@ def test_cat_animation_walks_across_alert_row():
     assert later
     assert first != later
     assert all(0 <= x < 64 for x, _y, _r, _g, _b in first)
-    assert all(25 <= y <= 31 for _x, y, _r, _g, _b in first)
+    assert all(27 <= y <= 31 for _x, y, _r, _g, _b in first)
+
+
+def test_cat_head_has_dense_top_row_with_clear_gap_from_weather():
+    pixels = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
+    orange_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 128, 0)]
+    top_y = min(y for _x, y in orange_pixels)
+    top_head_pixels = [x for x, y in orange_pixels if y == top_y and x >= 6]
+
+    assert top_y == 27
+    assert len(top_head_pixels) >= 6
 
 
 def test_cat_animation_reads_as_cat_not_fish():
@@ -31,7 +41,7 @@ def test_cat_animation_reads_as_cat_not_fish():
     magenta_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 0, 255)]
 
     assert len(eye_pixels) == 2
-    assert min(y for _x, y in orange_pixels) == 25
+    assert min(y for _x, y in orange_pixels) == 27
     assert magenta_pixels == []
     assert min(x for x, _y in orange_pixels) < min(x for x, _y in eye_pixels)
     assert max(x for x, _y in orange_pixels) - min(x for x, _y in orange_pixels) >= 7
@@ -47,7 +57,7 @@ def test_cat_tail_points_up_and_flicks_slightly():
 
     assert first_tail
     assert second_tail
-    assert min(y for _x, y in first_tail) == 25
+    assert min(y for _x, y in first_tail) == 27
     assert max(y for _x, y in first_tail) > min(y for _x, y in first_tail)
     assert first_tail != second_tail
 
