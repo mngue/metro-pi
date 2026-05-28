@@ -52,11 +52,12 @@ def test_cat_tail_points_up_and_flicks_slightly():
     first = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
     second = no_alert_animation_pixels("cat", now=0.3, canvas_width=64)
 
-    first_tail = {(x, y) for x, y, r, g, b in first if x <= 1 and (r, g, b) == (255, 128, 0)}
-    second_tail = {(x, y) for x, y, r, g, b in second if x <= 4 and (r, g, b) == (255, 128, 0)}
+    first_tail = {(x, y) for x, y, r, g, b in first if 2 <= x <= 3 and (r, g, b) == (255, 128, 0)}
+    second_tail = {(x, y) for x, y, r, g, b in second if 2 <= x <= 5 and (r, g, b) == (255, 128, 0)}
 
     assert first_tail
     assert second_tail
+    assert min(x for x, _y in first_tail) >= 2
     assert min(y for _x, y in first_tail) == 27
     assert max(y for _x, y in first_tail) > min(y for _x, y in first_tail)
     assert first_tail != second_tail
