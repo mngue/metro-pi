@@ -9,6 +9,10 @@ _ALIASES = {
     "": DEFAULT_ANIMATION,
     "cat": "cat",
     "kitty": "cat",
+    "sleeping": "sleeping-cat",
+    "sleeping-cat": "sleeping-cat",
+    "sleepy": "sleeping-cat",
+    "sleepy-cat": "sleeping-cat",
     "weather": "weather",
     "cycle": "weather",
     "mini-weather": "weather",
@@ -65,6 +69,49 @@ _CAT_FRAMES = [
     ),
 ]
 
+_SLEEPING_CAT_FRAMES = [
+    (
+        "  w/\\       w  /\\ ",
+        "   /\\           /\\ ",
+        "  /  \\_________/  \\",
+        "  |               |",
+        "  |   --     --   |",
+        "  |       __      |",
+        "   \\_____________/ ",
+        "                  ",
+    ),
+    (
+        " w /\\     w    /\\ ",
+        "   /\\           /\\ ",
+        "  /  \\_________/  \\",
+        "  |               |",
+        "  |   --     --   |",
+        "  |       ___     |",
+        "   \\_____________/ ",
+        "                  ",
+    ),
+    (
+        "  /\\  w      w /\\ ",
+        "   /\\           /\\ ",
+        "  /  \\_________/  \\",
+        "  |               |",
+        "  |   --     --   |",
+        "  |       ___     |",
+        "   \\_____________/ ",
+        "                  ",
+    ),
+    (
+        "   /\\    w    w/\\ ",
+        "   /\\           /\\ ",
+        "  /  \\_________/  \\",
+        "  |               |",
+        "  |   --     --   |",
+        "  |       __      |",
+        "   \\_____________/ ",
+        "                  ",
+    ),
+]
+
 _SUN_FRAME = (
     "  y  ",
     " yyy ",
@@ -102,6 +149,7 @@ _PALETTE = {
     ">": (255, 128, 0),
     "|": (255, 128, 0),
     "~": (255, 128, 0),
+    "-": (255, 255, 255),
     "o": (255, 255, 255),
     "y": (255, 255, 0),
     "w": (180, 220, 255),
@@ -123,6 +171,11 @@ def no_alert_animation_pixels(animation, now, canvas_width, row_y=ALERT_ANIMATIO
     if animation == "weather":
         frame = _WEATHER_FRAMES[int(now // 2.5) % len(_WEATHER_FRAMES)]
         speed = 7
+    elif animation == "sleeping-cat":
+        frame = _SLEEPING_CAT_FRAMES[int(now * 1.5) % len(_SLEEPING_CAT_FRAMES)]
+        sprite_width = max(len(row) for row in frame)
+        x_offset = max(0, (canvas_width - sprite_width) // 2)
+        return _frame_pixels(frame, x_offset, row_y, canvas_width)
     else:
         frame = _CAT_FRAMES[int(now * 4) % len(_CAT_FRAMES)]
         speed = 10

@@ -9,6 +9,8 @@ def test_animation_from_env_defaults_to_cat():
     assert DEFAULT_ANIMATION == "cat"
     assert animation_from_env({}) == "cat"
     assert animation_from_env({"NO_ALERT_ANIMATION": "weather"}) == "weather"
+    assert animation_from_env({"NO_ALERT_ANIMATION": "sleeping-cat"}) == "sleeping-cat"
+    assert animation_from_env({"NO_ALERT_ANIMATION": "sleepy"}) == "sleeping-cat"
     assert animation_from_env({"NO_ALERT_ANIMATION": "none"}) == "off"
     assert animation_from_env({"NO_ALERT_ANIMATION": "mystery"}) == "cat"
 
@@ -85,6 +87,41 @@ def test_weather_animation_cycles_tiny_weather_icons():
     assert cloud != rain
 
 
+def test_sleeping_cat_stays_centered_and_cycles_zzz():
+    first = no_alert_animation_pixels("sleeping-cat", now=0.0, canvas_width=64)
+    later = no_alert_animation_pixels("sleeping-cat", now=1.0, canvas_width=64)
+
+    assert first
+    assert later
+    assert first != later
+    assert _color_bounds(first, (255, 128, 0)) == _color_bounds(later, (255, 128, 0))
+    assert all(24 <= y <= 31 for _x, y, _r, _g, _b in first)
+
+
+def test_sleeping_cat_uses_four_breathing_frames():
+    frames = [no_alert_animation_pixels("sleeping-cat", now=now, canvas_width=64) for now in (0.0, 0.7, 1.4, 2.1)]
+    body_shapes = {_normalized_sleeping_body_pixels(frame) for frame in frames}
+    sleep_bubbles = {_sleep_bubble_pixels(frame) for frame in frames}
+
+    assert len({frozenset(frame) for frame in frames}) == 4
+    assert len(body_shapes) >= 2
+    assert len(sleep_bubbles) == 4
+
+
+def test_sleeping_cat_is_large_face_with_closed_eyes():
+    frame = no_alert_animation_pixels("sleeping-cat", now=0.0, canvas_width=64)
+    orange_pixels = [(x, y) for x, y, r, g, b in frame if (r, g, b) == (255, 128, 0)]
+    closed_eye_pixels = [(x, y) for x, y, r, g, b in frame if (r, g, b) == (255, 255, 255)]
+    sleep_bubbles = _sleep_bubble_pixels(frame)
+
+    assert max(x for x, _y in orange_pixels) - min(x for x, _y in orange_pixels) >= 16
+    assert max(y for _x, y in orange_pixels) - min(y for _x, y in orange_pixels) >= 6
+    assert len(closed_eye_pixels) == 4
+    assert len(set(y for _x, y in closed_eye_pixels)) == 1
+    assert _longest_run([x for x, _y in closed_eye_pixels]) == 2
+    assert len(sleep_bubbles) >= 2
+
+
 def test_off_animation_draws_nothing():
     assert no_alert_animation_pixels("off", now=1.0, canvas_width=64) == []
 
@@ -104,3 +141,33 @@ def _normalized_leg_pixels(pixels):
     leg_pixels = [(x, y) for x, y, r, g, b in pixels if y >= 30 and (r, g, b) == (255, 128, 0)]
     min_x = min(x for x, _y in leg_pixels)
     return frozenset((x - min_x, y) for x, y in leg_pixels)
+
+
+def _bounds(pixels):
+    xs = [x for x, _y, _r, _g, _b in pixels]
+    ys = [y for _x, y, _r, _g, _b in pixels]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def _color_bounds(pixels, color):
+    xs = [x for x, _y, r, g, b in pixels if (r, g, b) == color]
+    ys = [y for _x, y, r, g, b in pixels if (r, g, b) == color]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def _normalized_sleeping_body_pixels(pixels):
+    body_pixels = [
+        (x, y)
+        for x, y, r, g, b in pixels
+        if (r, g, b) == (255, 128, 0) and 28 <= y <= 30
+    ]
+    min_x = min(x for x, _y in body_pixels)
+    return frozenset((x - min_x, y) for x, y in body_pixels)
+
+
+def _sleep_bubble_pixels(pixels):
+    return frozenset(
+        (x, y)
+        for x, y, r, g, b in pixels
+        if (r, g, b) == (180, 220, 255)
+    )
