@@ -4,6 +4,7 @@ import os
 ANIMATION_ENV = "NO_ALERT_ANIMATION"
 DEFAULT_ANIMATION = "cat"
 ALERT_ANIMATION_Y = 24
+ALERT_CAT_GAP = 3
 
 _ALIASES = {
     "": DEFAULT_ANIMATION,
@@ -163,6 +164,28 @@ def animation_from_env(env=None):
     return _ALIASES.get(value, DEFAULT_ANIMATION)
 
 
+def cat_animation_pixels(now, x_offset, row_y=ALERT_ANIMATION_Y, canvas_width=64, mirror=False):
+    frame = _CAT_FRAMES[int(now * 4) % len(_CAT_FRAMES)]
+    if mirror:
+        frame = _mirror_frame(frame)
+    return _frame_pixels(frame, x_offset, row_y, canvas_width)
+
+
+def alert_cat_strip_layout(strip_x, alert_text_width, gap=ALERT_CAT_GAP):
+    cat_width = max(len(row) for row in _CAT_FRAMES[0])
+    text_x = strip_x + cat_width + gap
+    trailing_cat_x = text_x + alert_text_width + gap
+    total_width = (cat_width * 2) + alert_text_width + (gap * 2)
+    return {
+        "leading_cat_x": strip_x,
+        "text_x": text_x,
+        "trailing_cat_x": trailing_cat_x,
+        "total_width": total_width,
+        "cat_width": cat_width,
+        "gap": gap,
+    }
+
+
 def no_alert_animation_pixels(animation, now, canvas_width, row_y=ALERT_ANIMATION_Y):
     animation = _ALIASES.get(str(animation).strip().lower(), DEFAULT_ANIMATION)
     if animation == "off":
@@ -183,7 +206,13 @@ def no_alert_animation_pixels(animation, now, canvas_width, row_y=ALERT_ANIMATIO
     sprite_width = max(len(row) for row in frame)
     travel = int(now * speed) % (canvas_width + sprite_width)
     x_offset = travel if travel < canvas_width else travel - canvas_width - sprite_width
+    if animation == "cat":
+        return cat_animation_pixels(now, x_offset, row_y, canvas_width)
     return _frame_pixels(frame, x_offset, row_y, canvas_width)
+
+
+def _mirror_frame(frame):
+    return tuple(row[::-1] for row in frame)
 
 
 def _frame_pixels(frame, x_offset, y_offset, canvas_width):

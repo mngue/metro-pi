@@ -9,7 +9,13 @@ load_dotenv()  # must run before any module reads os.environ
 from .base import Base
 from .matrix_backend import graphics
 from .data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
-from .no_alert_animation import animation_from_env, no_alert_animation_pixels
+from .no_alert_animation import (
+    ALERT_ANIMATION_Y,
+    alert_cat_strip_layout,
+    animation_from_env,
+    cat_animation_pixels,
+    no_alert_animation_pixels,
+)
 
 # --- Display colors ---
 red     = graphics.Color(255, 0, 0)
@@ -162,8 +168,24 @@ class MetroDisplay(Base):
                         weather_loop_0 = now
                         graphics.DrawText(self.canvas, body_font, 0, 23, orange, weather_str)
 
-                    alert_x_pos = 0.0
-                    self._draw_no_alert_animation(no_alert_animation, now)
+                    alert = weather.get("alert", "")
+                    if alert:
+                        layout = self._draw_alert_ticker(alert, int(alert_x_pos), now)
+                        if layout["total_width"] > self.canvas.width:
+                            if alert_x_pos >= 0:
+                                if now - alert_loop_0 >= 2.0:
+                                    alert_x_pos -= scroll_delta
+                            else:
+                                alert_x_pos -= scroll_delta
+                        else:
+                            alert_x_pos = 0.0
+                        if int(alert_x_pos) + layout["total_width"] < 0 and layout["total_width"] > self.canvas.width:
+                            alert_x_pos = 0.0
+                            alert_loop_0 = now
+                            self._draw_alert_ticker(alert, 0, now)
+                    else:
+                        alert_x_pos = 0.0
+                        self._draw_no_alert_animation(no_alert_animation, now)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
@@ -198,6 +220,23 @@ class MetroDisplay(Base):
         for x, y, r, g, b in no_alert_animation_pixels(animation, now, self.canvas.width):
             self.canvas.SetPixel(x, y, r, g, b)
 
+    def _draw_alert_ticker(self, alert, x_pos, now):
+        layout = alert_cat_strip_layout(x_pos, 0)
+        self._draw_alert_cat(layout["leading_cat_x"], now)
+        alert_len = graphics.DrawText(self.canvas, body_font, layout["text_x"], 30, orange, alert)
+        layout = alert_cat_strip_layout(x_pos, alert_len)
+        self._draw_alert_cat(layout["trailing_cat_x"], now)
+        return layout
+
+    def _draw_alert_cat(self, x_pos, now):
+        for x, y, r, g, b in cat_animation_pixels(
+            now,
+            x_pos,
+            ALERT_ANIMATION_Y,
+            self.canvas.width,
+            mirror=True,
+        ):
+            self.canvas.SetPixel(x, y, r, g, b)
 
     def _draw_headers(self):
         graphics.DrawText(self.canvas, title_font, 1, 48, red, "LN")
