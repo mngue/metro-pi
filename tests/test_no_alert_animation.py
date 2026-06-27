@@ -18,22 +18,26 @@ def test_animation_from_env_defaults_to_cat():
     assert animation_from_env({"NO_ALERT_ANIMATION": "mystery"}) == "cat"
 
 
-def test_cat_animation_walks_across_alert_row():
+def test_cat_animation_walks_right_to_left_across_alert_row():
     first = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
     later = no_alert_animation_pixels("cat", now=1.0, canvas_width=64)
+    first_bounds = _bounds(first)
+    later_bounds = _bounds(later)
 
     assert first
     assert later
     assert first != later
     assert all(0 <= x < 64 for x, _y, _r, _g, _b in first)
     assert all(24 <= y <= 31 for _x, y, _r, _g, _b in first)
+    assert later_bounds[1] < first_bounds[1]
 
 
 def test_cat_head_has_pointed_ears_with_clear_gap_from_weather():
     pixels = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
     orange_pixels = [(x, y) for x, y, r, g, b in pixels if (r, g, b) == (255, 128, 0)]
-    head_y = min(y for x, y in orange_pixels if x >= 6)
-    top_head_pixels = [x for x, y in orange_pixels if y == head_y and x >= 6]
+    head_max_x = min(x for x, _y in orange_pixels) + 5
+    head_y = min(y for x, y in orange_pixels if x <= head_max_x)
+    top_head_pixels = [x for x, y in orange_pixels if y == head_y and x <= head_max_x]
 
     assert head_y == 25
     assert len(top_head_pixels) >= 2
@@ -49,7 +53,7 @@ def test_cat_animation_reads_as_cat_not_fish():
     assert len(eye_pixels) == 2
     assert min(y for _x, y in orange_pixels) == 24
     assert magenta_pixels == []
-    assert min(x for x, _y in orange_pixels) < min(x for x, _y in eye_pixels)
+    assert max(x for x, _y in orange_pixels) > max(x for x, _y in eye_pixels)
     assert max(x for x, _y in orange_pixels) - min(x for x, _y in orange_pixels) >= 11
     assert max(y for _x, y in orange_pixels) - min(y for _x, y in orange_pixels) >= 5
 
@@ -57,13 +61,17 @@ def test_cat_animation_reads_as_cat_not_fish():
 def test_cat_tail_points_up_and_flicks_slightly():
     first = no_alert_animation_pixels("cat", now=0.0, canvas_width=64)
     second = no_alert_animation_pixels("cat", now=0.3, canvas_width=64)
+    first_orange = [(x, y) for x, y, r, g, b in first if (r, g, b) == (255, 128, 0)]
+    second_orange = [(x, y) for x, y, r, g, b in second if (r, g, b) == (255, 128, 0)]
+    first_tail_x = max(x for x, _y in first_orange)
+    second_tail_x = max(x for x, _y in second_orange)
 
-    first_tail = {(x, y) for x, y, r, g, b in first if 3 <= x <= 5 and (r, g, b) == (255, 128, 0)}
-    second_tail = {(x, y) for x, y, r, g, b in second if 3 <= x <= 6 and (r, g, b) == (255, 128, 0)}
+    first_tail = {(x, y) for x, y in first_orange if first_tail_x - 2 <= x <= first_tail_x}
+    second_tail = {(x, y) for x, y in second_orange if second_tail_x - 2 <= x <= second_tail_x}
 
     assert first_tail
     assert second_tail
-    assert min(x for x, _y in first_tail) >= 3
+    assert max(x for x, _y in first_tail) == first_tail_x
     assert min(y for _x, y in first_tail) == 24
     assert max(y for _x, y in first_tail) > min(y for _x, y in first_tail)
     assert first_tail != second_tail

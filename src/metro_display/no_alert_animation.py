@@ -204,10 +204,15 @@ def no_alert_animation_pixels(animation, now, canvas_width, row_y=ALERT_ANIMATIO
         speed = 10
 
     sprite_width = max(len(row) for row in frame)
+    if animation == "cat":
+        travel = int(now * speed) % (canvas_width + sprite_width)
+        x_offset = canvas_width - sprite_width - travel
+        if x_offset < -sprite_width:
+            x_offset = canvas_width
+        return cat_animation_pixels(now, x_offset, row_y, canvas_width, mirror=True)
+
     travel = int(now * speed) % (canvas_width + sprite_width)
     x_offset = travel if travel < canvas_width else travel - canvas_width - sprite_width
-    if animation == "cat":
-        return cat_animation_pixels(now, x_offset, row_y, canvas_width)
     return _frame_pixels(frame, x_offset, row_y, canvas_width)
 
 
