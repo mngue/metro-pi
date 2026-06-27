@@ -162,26 +162,8 @@ class MetroDisplay(Base):
                         weather_loop_0 = now
                         graphics.DrawText(self.canvas, body_font, 0, 23, orange, weather_str)
 
-                    # Alert ticker, or a tiny idle animation when there are no alerts.
-                    if weather['alert']:
-                        alert_len = graphics.DrawText(
-                            self.canvas, body_font, int(alert_x_pos), 30, orange, weather['alert']
-                        )
-                        if alert_len > self.canvas.width:
-                            if alert_x_pos >= 0:
-                                if now - alert_loop_0 >= 2.0:
-                                    alert_x_pos -= scroll_delta
-                            else:
-                                alert_x_pos -= scroll_delta
-                        else:
-                            alert_x_pos = 0.0
-                        if int(alert_x_pos) + alert_len < 0 and alert_len > self.canvas.width:
-                            alert_x_pos = 0.0
-                            alert_loop_0 = now
-                            graphics.DrawText(self.canvas, body_font, 0, 30, orange, weather['alert'])
-                    else:
-                        alert_x_pos = 0.0
-                        self._draw_no_alert_animation(no_alert_animation, now)
+                    alert_x_pos = 0.0
+                    self._draw_no_alert_animation(no_alert_animation, now)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
@@ -244,8 +226,9 @@ class MetroDisplay(Base):
                 self.canvas, body_font, 4, height + (index * 8), orange, train['destination']
             )
             arr_time = train['arrival'] if train['arrival'] != "" else "DLY"
+            x = self.canvas.width - (5 * len(arr_time))
             graphics.DrawText(
-                self.canvas, body_font, self.canvas.width - 15, height + (index * 8), orange, arr_time
+                self.canvas, body_font, x, height + (index * 8), orange, arr_time
             )
 
     def _check_dim_time(self):
