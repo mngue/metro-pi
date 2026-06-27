@@ -6,10 +6,10 @@ import time
 from dotenv import load_dotenv
 load_dotenv()  # must run before any module reads os.environ
 
-from metro_display.base import Base
-from rgbmatrix import graphics
-from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
-from metro_display.no_alert_animation import animation_from_env, no_alert_animation_pixels
+from .base import Base
+from .matrix_backend import graphics
+from .data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from .no_alert_animation import animation_from_env, no_alert_animation_pixels
 
 # --- Display colors ---
 red     = graphics.Color(255, 0, 0)

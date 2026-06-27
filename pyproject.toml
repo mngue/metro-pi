@@ -21,6 +21,7 @@ pi = [
 ]
 dev = [
     "pytest",
+    "RGBMatrixEmulator",
 ]
 
 [tool.setuptools]

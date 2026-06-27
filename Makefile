@@ -1,4 +1,4 @@
-.PHONY: install install-pi test run service-install service-uninstall service-reinstall service-status service-logs help
+.PHONY: install install-pi test run run-local run-local-reload service-install service-uninstall service-reinstall service-status service-logs help
 
 SCRIPT_DIR    := $(CURDIR)
 SERVICE_NAME  := metro-display
@@ -47,6 +47,14 @@ test: ## Run all tests
 run: ## Run the metro display
 	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
 	exec sudo -E env PYTHONPATH="$(APP_PYTHONPATH)" python3 -m metro_display $(LED_FLAGS)
+
+run-local: ## Run the metro display locally with RGBMatrixEmulator
+	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
+	METRO_DISPLAY_EMULATOR=1 PYTHONPATH="$(APP_PYTHONPATH)" venv/bin/python -m metro_display --led-rows=96 --led-cols=64 -b 90
+
+run-local-reload: ## Run locally with RGBMatrixEmulator and restart on file changes
+	@if [ -f "$(SCRIPT_DIR)/.env" ]; then set -a; . "$(SCRIPT_DIR)/.env"; set +a; fi; \
+	METRO_DISPLAY_EMULATOR=1 PYTHONPATH="$(APP_PYTHONPATH)" venv/bin/python scripts/dev_reload.py -- venv/bin/python -m metro_display --led-rows=96 --led-cols=64 -b 90
 
 service-install: ## Install and enable the systemd service
 	@echo "Installing $(SERVICE_NAME) service..."

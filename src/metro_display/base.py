@@ -1,6 +1,7 @@
-from rgbmatrix import RGBMatrix, RGBMatrixOptions
 import argparse
 import sys
+
+from .matrix_backend import RGBMatrix, RGBMatrixOptions
 
 class Base(object):
     def __init__(self, *args, **kwargs):
