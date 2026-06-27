@@ -4,6 +4,7 @@ import datetime
 import time
 
 from dotenv import load_dotenv
+
 load_dotenv()  # must run before any module reads os.environ
 
 from .base import Base
@@ -18,11 +19,11 @@ from .no_alert_animation import (
 )
 
 # --- Display colors ---
-red     = graphics.Color(255, 0, 0)
-purple  = graphics.Color(155, 80, 255)
-date    = graphics.Color(255, 0, 255)
-orange  = graphics.Color(255, 128, 0)
-white   = graphics.Color(255, 255, 255)
+red = graphics.Color(255, 0, 0)
+purple = graphics.Color(155, 80, 255)
+date = graphics.Color(255, 0, 255)
+orange = graphics.Color(255, 128, 0)
+white = graphics.Color(255, 255, 255)
 
 # Train line colors keyed by WMATA line code (moved from trains.py)
 rail_colors = {
@@ -33,10 +34,11 @@ rail_colors = {
 }
 
 # Temperature and humidity color helpers (moved from weather.py)
-_blue   = graphics.Color(77, 166, 255)
-_green  = graphics.Color(0, 255, 0)
+_blue = graphics.Color(77, 166, 255)
+_green = graphics.Color(0, 255, 0)
 _yellow = graphics.Color(255, 255, 0)
 _orange = graphics.Color(255, 127, 0)
+
 
 def getTempColor(temp):
     if temp < 55:
@@ -50,8 +52,10 @@ def getTempColor(temp):
     else:
         return red
 
+
 def getHumidityColor(humidity):
     return _green if humidity < 55 else _orange
+
 
 def _font_path(filename):
     return os.path.join(os.environ.get("FONTS_DIR", "fonts"), filename)
@@ -74,8 +78,9 @@ b_font.LoadFont(_font_path("5x7.bdf"))
 closed_font = graphics.Font()
 closed_font.LoadFont(_font_path("9x15.bdf"))
 
-SCROLL_PX_SEC = 30    # pixels per second — tune to taste
-TARGET_FPS    = SCROLL_PX_SEC  # 1 pixel per frame = smooth scroll at this speed
+SCROLL_PX_SEC = 30  # pixels per second — tune to taste
+TARGET_FPS = SCROLL_PX_SEC  # 1 pixel per frame = smooth scroll at this speed
+
 
 class MetroDisplay(Base):
     def __init__(self, *args, **kwargs):
@@ -150,8 +155,10 @@ class MetroDisplay(Base):
 
                 if weather is not None:
                     # Weather description ticker
-                    pollen_str = f"  Pollen:{weather['pollen']}" if 'pollen' in weather else ""
-                    weather_str = f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°{pollen_str}"
+                    pollen_str = f"  Pollen:{weather['pollen']}" if "pollen" in weather else ""
+                    weather_str = (
+                        f"{weather['weather']}  H:{weather['high']}° L:{weather['low']}°{pollen_str}"
+                    )
                     weather_len = graphics.DrawText(
                         self.canvas, b_font, int(weather_x_pos), 22, orange, weather_str
                     )
@@ -179,7 +186,10 @@ class MetroDisplay(Base):
                                 alert_x_pos -= scroll_delta
                         else:
                             alert_x_pos = 0.0
-                        if int(alert_x_pos) + layout["total_width"] < 0 and layout["total_width"] > self.canvas.width:
+                        if (
+                            int(alert_x_pos) + layout["total_width"] < 0
+                            and layout["total_width"] > self.canvas.width
+                        ):
                             alert_x_pos = 0.0
                             alert_loop_0 = now
                             self._draw_alert_ticker(alert, 0, now)
@@ -198,10 +208,10 @@ class MetroDisplay(Base):
                 print(e)
 
     def _draw_weather(self, wthr):
-        temp_str = str(wthr['temp']) + "°F"
-        humidity_str = str(wthr['humidity']) + "%"
-        graphics.DrawText(self.canvas, b_font, 44, 6, getTempColor(wthr['temp']), temp_str)
-        graphics.DrawText(self.canvas, b_font, 47, 14, getHumidityColor(wthr['humidity']), humidity_str)
+        temp_str = str(wthr["temp"]) + "°F"
+        humidity_str = str(wthr["humidity"]) + "%"
+        graphics.DrawText(self.canvas, b_font, 44, 6, getTempColor(wthr["temp"]), temp_str)
+        graphics.DrawText(self.canvas, b_font, 47, 14, getHumidityColor(wthr["humidity"]), humidity_str)
 
     def _draw_time(self):
         t = time.localtime()
@@ -244,43 +254,51 @@ class MetroDisplay(Base):
         graphics.DrawText(self.canvas, title_font, self.canvas.width - 15, 48, red, "MIN")
 
     def _draw_closed(self):
-        graphics.DrawLine(self.canvas, 4, self.canvas.height / 4, self.canvas.width - 5, self.canvas.height / 4, purple)
-        graphics.DrawLine(self.canvas, 4, self.canvas.height / 2 - 2, self.canvas.width - 5, self.canvas.height / 2 - 2, purple)
+        graphics.DrawLine(
+            self.canvas, 4, self.canvas.height / 4, self.canvas.width - 5, self.canvas.height / 4, purple
+        )
+        graphics.DrawLine(
+            self.canvas,
+            4,
+            self.canvas.height / 2 - 2,
+            self.canvas.width - 5,
+            self.canvas.height / 2 - 2,
+            purple,
+        )
         graphics.DrawLine(self.canvas, 3, self.canvas.height / 4 + 1, 3, self.canvas.height / 2 - 3, purple)
-        graphics.DrawLine(self.canvas,
+        graphics.DrawLine(
+            self.canvas,
             self.canvas.width - 4,
             self.canvas.height / 4 + 1,
             self.canvas.width - 4,
             self.canvas.height / 2 - 3,
-            purple)
+            purple,
+        )
         graphics.DrawText(self.canvas, closed_font, 5, self.canvas.height / 2 - 4, red, "CLOSED")
 
     def _draw_trains(self, trains):
         height = 55
         for index, train in enumerate(trains[0:6]):
-            color = rail_colors.get(train['line'], white)
+            color = rail_colors.get(train["line"], white)
             graphics.DrawLine(self.canvas, 1, height + (index * 8) - 6, 1, height + (index * 8) - 1, color)
             graphics.DrawLine(self.canvas, 2, height + (index * 8) - 6, 2, height + (index * 8) - 1, color)
-            graphics.DrawText(
-                self.canvas, body_font, 4, height + (index * 8), orange, train['destination']
-            )
-            arr_time = train['arrival'] if train['arrival'] != "" else "DLY"
+            graphics.DrawText(self.canvas, body_font, 4, height + (index * 8), orange, train["destination"])
+            arr_time = train["arrival"] if train["arrival"] != "" else "DLY"
             x = self.canvas.width - (5 * len(arr_time))
-            graphics.DrawText(
-                self.canvas, body_font, x, height + (index * 8), orange, arr_time
-            )
+            graphics.DrawText(self.canvas, body_font, x, height + (index * 8), orange, arr_time)
 
     def _check_dim_time(self):
         now = datetime.datetime.now()
         now_time = now.time()
-        weekday_dim_time = datetime.datetime(2020, 5, 13, 21, 30).time() # 9:30 PM
-        weekend_dim_time = datetime.datetime(2020, 5, 13, 22, 30).time() # 10:30 PM
-        lowlight_start = weekend_dim_time if now.isoweekday() in [5,6,7] else weekday_dim_time
-        lowlight_end = datetime.datetime(2020, 5, 13, 7, 30).time() # 7:30 AM
-        if (now_time > lowlight_start or now_time < lowlight_end):
+        weekday_dim_time = datetime.datetime(2020, 5, 13, 21, 30).time()  # 9:30 PM
+        weekend_dim_time = datetime.datetime(2020, 5, 13, 22, 30).time()  # 10:30 PM
+        lowlight_start = weekend_dim_time if now.isoweekday() in [5, 6, 7] else weekday_dim_time
+        lowlight_end = datetime.datetime(2020, 5, 13, 7, 30).time()  # 7:30 AM
+        if now_time > lowlight_start or now_time < lowlight_end:
             self.matrix.brightness = 25
         else:
             self.matrix.brightness = 100
+
 
 def main():
     metro_display = MetroDisplay()
