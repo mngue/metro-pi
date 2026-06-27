@@ -171,7 +171,8 @@ def test_weather_fetcher_stores_result_on_success():
     weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
 
     with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
-         patch('metro_display.data_store.Weather.get_weather', return_value=weather):
+         patch('metro_display.data_store.Weather.get_weather', return_value=weather), \
+         patch('metro_display.data_store.Weather.get_pollen', return_value=None):
         fetcher = WeatherFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -188,7 +189,8 @@ def test_weather_fetcher_sets_error_when_get_weather_returns_none():
     coords = [38.897, -77.007]
 
     with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
-         patch('metro_display.data_store.Weather.get_weather', return_value=None):
+         patch('metro_display.data_store.Weather.get_weather', return_value=None), \
+         patch('metro_display.data_store.Weather.get_pollen', return_value=None):
         fetcher = WeatherFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
@@ -211,6 +213,56 @@ def test_weather_fetcher_sets_error_when_coords_fail():
 
     _, error = ds.get_weather()
     assert error == True
+
+
+def test_weather_fetcher_fetches_pollen_less_often_than_weather():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+    weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
+
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Weather.get_weather', return_value=weather) as mock_weather, \
+         patch('metro_display.data_store.Weather.get_pollen', return_value='VERY LOW') as mock_pollen:
+        fetcher = WeatherFetcher(ds, interval=0.02, pollen_interval=1.0)
+        fetcher.start()
+        time.sleep(0.12)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_weather()
+    assert error == False
+    assert data['pollen'] == 'VERY LOW'
+    assert mock_weather.call_count > 1
+    assert mock_pollen.call_count == 1
+
+
+def test_weather_fetcher_preserves_stale_pollen_when_pollen_refresh_fails():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+    weather = {'temp': 72, 'humidity': 55, 'weather': 'clear sky', 'alert': ''}
+
+    def get_pollen(_coords):
+        if get_pollen.calls == 0:
+            get_pollen.calls += 1
+            return 'LOW'
+        get_pollen.calls += 1
+        raise Exception("pollen down")
+
+    get_pollen.calls = 0
+
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Weather.get_weather', return_value=weather), \
+         patch('metro_display.data_store.Weather.get_pollen', side_effect=get_pollen) as mock_pollen:
+        fetcher = WeatherFetcher(ds, interval=0.02, pollen_interval=0.05)
+        fetcher.start()
+        time.sleep(0.14)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_weather()
+    assert error == False
+    assert data['pollen'] == 'LOW'
+    assert mock_pollen.call_count >= 2
 
 
 # --- NewsFetcher ---

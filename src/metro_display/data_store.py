@@ -102,12 +102,13 @@ class TrainsFetcher(threading.Thread):
 
 
 class WeatherFetcher(threading.Thread):
-    """Fetches weather every `interval` seconds. Gets station coords once at startup."""
+    """Fetches weather frequently and pollen on a slower cadence."""
 
-    def __init__(self, data_store, interval=120):
+    def __init__(self, data_store, interval=120, pollen_interval=21600):
         super().__init__(daemon=True)
         self._data_store = data_store
         self._interval = interval
+        self._pollen_interval = pollen_interval
         self._stop_event = threading.Event()
 
     def stop(self):
@@ -122,10 +123,25 @@ class WeatherFetcher(threading.Thread):
             return  # can't proceed without coords
 
         wthr = Weather()
+        latest_pollen = None
+        next_pollen_fetch = 0.0
         while not self._stop_event.is_set():
+            now = time.monotonic()
+            if now >= next_pollen_fetch:
+                try:
+                    pollen = wthr.get_pollen(coords)
+                    if pollen is not None:
+                        latest_pollen = pollen
+                except Exception as e:
+                    print(f"WeatherFetcher pollen error: {e}")
+                next_pollen_fetch = now + self._pollen_interval
+
             try:
                 result = wthr.get_weather(coords)
                 if result is not None:
+                    if latest_pollen is not None:
+                        result = dict(result)
+                        result["pollen"] = latest_pollen
                     self._data_store.set_weather(result)
                 else:
                     self._data_store.set_weather_error()
