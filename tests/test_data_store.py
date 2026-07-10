@@ -2,7 +2,7 @@
 import threading
 import time
 from unittest.mock import patch
-from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher, FlightsFetcher
 
 
 # --- Trains ---
@@ -294,4 +294,130 @@ def test_news_fetcher_sets_error_on_exception():
         fetcher.join(timeout=1)
 
     _, error = ds.get_news()
+    assert error == True
+
+
+# --- Flights ---
+
+def test_get_flights_default_is_empty_list():
+    ds = DataStore()
+    data, error = ds.get_flights()
+    assert data == []
+    assert error == False
+
+
+def test_set_flights_stores_data_and_clears_error():
+    ds = DataStore()
+    flights = [{'callsign': 'UAL245', 'airline': 'UAL',
+                'altitude': '35000', 'direction': 'SW', 'distance_mi': 1.0}]
+    ds.set_flights_error()
+    ds.set_flights(flights)
+    data, error = ds.get_flights()
+    assert data == flights
+    assert error == False
+
+
+def test_set_flights_error_preserves_stale_data():
+    ds = DataStore()
+    flights = [{'callsign': 'UAL245', 'airline': 'UAL',
+                'altitude': '35000', 'direction': 'SW', 'distance_mi': 1.0}]
+    ds.set_flights(flights)
+    ds.set_flights_error()
+    data, error = ds.get_flights()
+    assert data == flights
+    assert error == True
+
+
+def test_flights_fetcher_stores_result_on_success():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+    flights = [{'callsign': 'UAL245', 'airline': 'UAL',
+                'altitude': '35000', 'direction': 'SW', 'distance_mi': 1.0}]
+
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Flights.get_nearby', return_value=flights):
+        fetcher = FlightsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_flights()
+    assert data == flights
+    assert error == False
+
+
+def test_flights_fetcher_sets_error_on_exception():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Flights.get_nearby', side_effect=Exception("API down")):
+        fetcher = FlightsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_flights()
+    assert error == True
+
+
+def test_flights_fetcher_clears_error_on_recovery():
+    ds = DataStore()
+    coords = [38.897, -77.007]
+    flights = [{'callsign': 'UAL245', 'airline': 'UAL',
+                'altitude': '35000', 'direction': 'SW', 'distance_mi': 1.0}]
+
+    side_effects = [Exception("timeout"), flights]
+    with patch('metro_display.data_store.Trains.get_station_coords', return_value=coords), \
+         patch('metro_display.data_store.Flights.get_nearby', side_effect=side_effects):
+        fetcher = FlightsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.25)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_flights()
+    assert data == flights
+    assert error == False
+
+
+def test_flights_fetcher_prefers_env_coords_over_station():
+    ds = DataStore()
+    flights = []
+    captured = {}
+
+    def capture(coords, radius):
+        captured['coords'] = coords
+        return flights
+
+    with patch.dict('os.environ', {'FLIGHT_LAT': '40.0', 'FLIGHT_LON': '-75.0'}), \
+         patch('metro_display.data_store.Trains.get_station_coords') as mock_coords, \
+         patch('metro_display.data_store.Flights.get_nearby', side_effect=capture):
+        fetcher = FlightsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    assert captured['coords'] == [40.0, -75.0]
+    mock_coords.assert_not_called()
+
+
+def test_flights_fetcher_sets_error_when_no_coords():
+    ds = DataStore()
+
+    with patch.dict('os.environ', {}, clear=False) as _env, \
+         patch('metro_display.data_store.Trains.get_station_coords', return_value=[]):
+        import os
+        os.environ.pop('FLIGHT_LAT', None)
+        os.environ.pop('FLIGHT_LON', None)
+        fetcher = FlightsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_flights()
     assert error == True
