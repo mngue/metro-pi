@@ -47,3 +47,15 @@ def test_layout_two_flights_are_spaced_by_gap():
     expected_b_dot = DOT_WIDTH + len(text_a) * CHAR_W + ENTRY_GAP
     assert seg_a["dot_x"] == 0
     assert seg_b["dot_x"] == expected_b_dot
+
+
+def test_layout_empty_has_no_dot():
+    layout = flight_strip_layout([], 0)
+    assert layout["segments"][0]["dot_x"] is None
+
+
+def test_total_width_is_independent_of_x_pos():
+    flights = [_flight(callsign="AAA1"), _flight(callsign="BBB2")]
+    w0 = flight_strip_layout(flights, 0)["total_width"]
+    w100 = flight_strip_layout(flights, 100)["total_width"]
+    assert w0 == w100
