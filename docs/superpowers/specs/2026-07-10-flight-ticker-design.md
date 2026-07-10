@@ -38,11 +38,22 @@ New module, mirrors `trains.py` / `news.py` (class with static methods, plain
 Python return values, failures → `[]`, no `rgbmatrix`/display imports so it runs
 under pytest on Mac).
 
-Data source: **adsb.fi** free community feed (no API key, ~1 req/sec limit).
+Data source: **adsb.fi** free community feed (no API key).
 
 ```
 GET https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{radius_nm}
 ```
+
+**Rate limits & usage policy** (verified against adsb.fi opendata docs):
+
+- Public endpoints allow **1 request/second**. Our 30s default is ~30× under
+  that limit — ample headroom.
+- `429` and other `4xx` responses count toward abuse limits and can trigger a
+  temporary IP ban. Our failure path returns `[]` and keeps the fixed 30s
+  cadence (never retries faster), so even sustained errors stay at 1 req/30s.
+- Use is restricted to **personal, non-commercial** purposes (fits this display),
+  and the terms require **attribution**: cite adsb.fi with a link to their home
+  page. Add a short credit in the project README.
 
 Response contains an `ac` array of aircraft. For each aircraft, produce a dict:
 
