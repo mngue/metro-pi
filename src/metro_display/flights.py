@@ -26,7 +26,9 @@ def haversine_miles(lat1, lon1, lat2, lon2):
 
 
 def format_altitude(alt_baro):
-    """adsb.fi alt_baro is feet as int, or the string 'ground'."""
+    """adsb.fi alt_baro is feet as int, the string 'ground', or None."""
+    if alt_baro is None:
+        return "?"
     if isinstance(alt_baro, str) and alt_baro.lower() == "ground":
         return "GND"
     return str(int(alt_baro))

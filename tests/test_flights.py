@@ -30,6 +30,23 @@ def test_format_altitude_handles_ground_and_numbers():
     assert format_altitude("ground") == "GND"
     assert format_altitude(35000) == "35000"
     assert format_altitude(4500.0) == "4500"
+    assert format_altitude(None) == "?"
+
+
+def test_get_nearby_null_altitude_aircraft_is_not_dropped():
+    mock_response = {
+        "ac": [
+            {"hex": "d4", "flight": "SWA10 ", "alt_baro": None, "track": 90,
+             "lat": 38.901, "lon": -77.04},
+        ]
+    }
+    with patch("metro_display.flights.requests.get") as mock_get:
+        mock_get.return_value.json.return_value = mock_response
+        result = Flights.get_nearby([38.90, -77.04], 15)
+
+    assert len(result) == 1
+    assert result[0]["callsign"] == "SWA10"
+    assert result[0]["altitude"] == "?"
 
 
 def test_haversine_zero_distance():
