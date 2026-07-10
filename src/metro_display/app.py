@@ -9,7 +9,8 @@ load_dotenv()  # must run before any module reads os.environ
 
 from .base import Base
 from .matrix_backend import graphics
-from .data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher
+from .data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher, FlightsFetcher
+from .flight_ticker import flight_strip_layout
 from .no_alert_animation import (
     ALERT_ANIMATION_Y,
     alert_cat_strip_layout,
@@ -32,6 +33,25 @@ rail_colors = {
     "RD": graphics.Color(255, 0, 0),
     "BL": graphics.Color(0, 0, 255),
 }
+
+# Flight ticker layout (freed by dropping train row 6)
+FLIGHT_TICKER_Y = 94  # text baseline
+FLIGHT_DOT_Y = 89     # top of the 3x3 airline dot
+
+# Airline dot colors keyed by ICAO callsign prefix (RGB tuples for SetPixel)
+airline_colors = {
+    "UAL": (30, 90, 220),    # United - blue
+    "DAL": (200, 30, 40),    # Delta - red
+    "AAL": (0, 150, 210),    # American - blue
+    "SWA": (240, 170, 0),    # Southwest - gold
+    "JBU": (0, 110, 220),    # JetBlue - blue
+    "FFT": (0, 160, 80),     # Frontier - green
+    "NKS": (255, 220, 0),    # Spirit - yellow
+    "ASA": (0, 120, 150),    # Alaska - teal
+    "UPS": (140, 80, 20),    # UPS - brown
+    "FDX": (150, 60, 210),   # FedEx - purple
+}
+airline_default = (160, 160, 160)  # unknown / private aircraft
 
 # Temperature and humidity color helpers (moved from weather.py)
 _blue = graphics.Color(77, 166, 255)
@@ -93,13 +113,16 @@ class MetroDisplay(Base):
         TrainsFetcher(data_store).start()
         WeatherFetcher(data_store).start()
         NewsFetcher(data_store).start()
+        FlightsFetcher(data_store).start()
 
         weather_x_pos = 0.0
         alert_x_pos = 0.0
         news_x_pos = 0.0
+        flight_x_pos = 0.0
         weather_loop_0 = time.monotonic()
         alert_loop_0 = time.monotonic()
         news_loop_0 = time.monotonic()
+        flight_loop_0 = time.monotonic()
         dim_loop_0 = time.monotonic()
         last_tick = time.monotonic()
         no_alert_animation = animation_from_env()
@@ -123,6 +146,7 @@ class MetroDisplay(Base):
                 trains, trains_error = data_store.get_trains()
                 weather, weather_error = data_store.get_weather()
                 news, news_error = data_store.get_news()
+                flights, flights_error = data_store.get_flights()
 
                 if weather is not None:
                     self._draw_weather(weather)
@@ -134,6 +158,23 @@ class MetroDisplay(Base):
                     self._draw_trains(trains)
                     if trains_error:
                         self._draw_error_dot(0, 42)
+
+                # Flight ticker (bottom strip)
+                flight_width = self._draw_flights(flights, flight_x_pos)
+                if flight_width > self.canvas.width:
+                    if flight_x_pos >= 0:
+                        if now - flight_loop_0 >= 2.0:
+                            flight_x_pos -= scroll_delta
+                    else:
+                        flight_x_pos -= scroll_delta
+                else:
+                    flight_x_pos = 0.0
+                if flights_error:
+                    self._draw_error_dot(self.canvas.width - 2, 88)
+                if int(flight_x_pos) + flight_width < 0 and flight_width > self.canvas.width:
+                    flight_x_pos = 0.0
+                    flight_loop_0 = now
+                    self._draw_flights(flights, 0)
 
                 # News ticker
                 if news:
@@ -226,6 +267,25 @@ class MetroDisplay(Base):
             for dy in range(2):
                 self.canvas.SetPixel(x + dx, y + dy, 255, 0, 0)
 
+    def _draw_flight_dot(self, x, y, rgb):
+        """Draw a 3x3 airline-colored dot for the flight ticker."""
+        r, g, b = rgb
+        for dx in range(3):
+            for dy in range(3):
+                self.canvas.SetPixel(x + dx, y + dy, r, g, b)
+
+    def _draw_flights(self, flights, x_pos):
+        """Draw the scrolling flight strip; returns total strip width."""
+        layout = flight_strip_layout(flights, int(x_pos))
+        for seg in layout["segments"]:
+            if seg["has_dot"]:
+                rgb = airline_colors.get(seg["airline"], airline_default)
+                self._draw_flight_dot(seg["dot_x"], FLIGHT_DOT_Y, rgb)
+            graphics.DrawText(
+                self.canvas, body_font, seg["text_x"], FLIGHT_TICKER_Y, orange, seg["text"]
+            )
+        return layout["total_width"]
+
     def _draw_no_alert_animation(self, animation, now):
         for x, y, r, g, b in no_alert_animation_pixels(animation, now, self.canvas.width):
             self.canvas.SetPixel(x, y, r, g, b)
@@ -278,7 +338,7 @@ class MetroDisplay(Base):
 
     def _draw_trains(self, trains):
         height = 55
-        for index, train in enumerate(trains[0:6]):
+        for index, train in enumerate(trains[0:5]):
             color = rail_colors.get(train["line"], white)
             graphics.DrawLine(self.canvas, 1, height + (index * 8) - 6, 1, height + (index * 8) - 1, color)
             graphics.DrawLine(self.canvas, 2, height + (index * 8) - 6, 2, height + (index * 8) - 1, color)
