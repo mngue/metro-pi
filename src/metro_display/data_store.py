@@ -19,6 +19,7 @@ class DataStore:
         self._trains_lock = threading.Lock()
         self._weather_lock = threading.Lock()
         self._news_lock = threading.Lock()
+        self._flights_lock = threading.Lock()
 
         self._trains = []
         self._trains_error = False
@@ -29,7 +30,6 @@ class DataStore:
         self._news = ""
         self._news_error = False
 
-        self._flights_lock = threading.Lock()
         self._flights = []
         self._flights_error = False
 
@@ -203,7 +203,6 @@ class FlightsFetcher(threading.Thread):
         super().__init__(daemon=True)
         self._data_store = data_store
         self._interval = interval
-        self._radius = int(os.environ.get("FLIGHT_RADIUS_NM", 15))
         self._stop_event = threading.Event()
 
     def stop(self):
@@ -217,6 +216,7 @@ class FlightsFetcher(threading.Thread):
         return Trains.get_station_coords()
 
     def run(self):
+        radius = int(os.environ.get("FLIGHT_RADIUS_NM", 15))
         try:
             coords = self._resolve_coords()
         except Exception as e:
@@ -230,7 +230,7 @@ class FlightsFetcher(threading.Thread):
 
         while not self._stop_event.is_set():
             try:
-                result = Flights.get_nearby(coords, self._radius)
+                result = Flights.get_nearby(coords, radius)
                 self._data_store.set_flights(result)
             except StopIteration:
                 return

@@ -1,4 +1,5 @@
 # tests/test_data_store.py
+import os
 import threading
 import time
 from unittest.mock import patch
@@ -407,12 +408,11 @@ def test_flights_fetcher_prefers_env_coords_over_station():
 
 def test_flights_fetcher_sets_error_when_no_coords():
     ds = DataStore()
+    env_without_coords = {k: v for k, v in os.environ.items()
+                          if k not in ('FLIGHT_LAT', 'FLIGHT_LON')}
 
-    with patch.dict('os.environ', {}, clear=False) as _env, \
+    with patch.dict('os.environ', env_without_coords, clear=True), \
          patch('metro_display.data_store.Trains.get_station_coords', return_value=[]):
-        import os
-        os.environ.pop('FLIGHT_LAT', None)
-        os.environ.pop('FLIGHT_LON', None)
         fetcher = FlightsFetcher(ds, interval=0.05)
         fetcher.start()
         time.sleep(0.15)
