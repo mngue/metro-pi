@@ -231,6 +231,7 @@ class FlightsFetcher(threading.Thread):
         while not self._stop_event.is_set():
             try:
                 result = Flights.get_nearby(coords, radius)
+                print(f"FlightsFetcher: {len(result)} aircraft overhead")
                 self._data_store.set_flights(result)
             except StopIteration:
                 return
