@@ -7,14 +7,8 @@ EMPTY_TEXT = "No flights overhead"
 
 
 def format_flight_entry(flight):
-    """Compact 'CALLSIGN TYPE ALTITUDEft DIR', dropping TYPE/DIR when unknown."""
-    text = flight["callsign"]
-    if flight.get("aircraft_type"):
-        text += f" {flight['aircraft_type']}"
-    text += f" {flight['altitude']}ft"
-    if flight.get("direction"):
-        text += f" {flight['direction']}"
-    return text
+    """Just the callsign; the airline dot carries the rest of the flair."""
+    return flight["callsign"]
 
 
 def _entries(flights):

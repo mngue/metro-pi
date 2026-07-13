@@ -16,16 +16,9 @@ def _flight(callsign="UAL245", airline="UAL", altitude="35000",
             "direction": direction, "distance_mi": 1.0}
 
 
-def test_format_flight_entry_compact():
-    assert format_flight_entry(_flight()) == "UAL245 35000ft SW"
-
-
-def test_format_flight_entry_includes_type():
-    assert format_flight_entry(_flight(aircraft_type="B738")) == "UAL245 B738 35000ft SW"
-
-
-def test_format_flight_entry_omits_missing_direction():
-    assert format_flight_entry(_flight(direction=None)) == "UAL245 35000ft"
+def test_format_flight_entry_is_callsign_only():
+    assert format_flight_entry(_flight()) == "UAL245"
+    assert format_flight_entry(_flight(aircraft_type="B738", altitude="35000")) == "UAL245"
 
 
 def test_layout_empty_shows_no_flights_message():
