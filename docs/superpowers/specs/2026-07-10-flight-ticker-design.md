@@ -108,7 +108,7 @@ needs station coords):
     the empty state).
 - Loop every `interval` (default **30s**): `Flights.get_nearby(coords, radius)`;
   on success `set_flights(result)`, on exception `set_flights_error()`.
-- `radius_nm` from `FLIGHT_RADIUS_NM` env (default **15**).
+- `radius_nm` from `FLIGHT_RADIUS_NM` env (default **10**).
 - Daemon thread, `stop()` via `threading.Event`, started in `app.py` alongside
   the other three fetchers.
 
@@ -157,7 +157,7 @@ positioning) rather than the single-`DrawText` news ticker:
 # Flights (optional; defaults to WMATA station coords)
 FLIGHT_LAT=
 FLIGHT_LON=
-FLIGHT_RADIUS_NM=15
+FLIGHT_RADIUS_NM=10
 ```
 
 ## Testing
@@ -178,7 +178,7 @@ All Mac-runnable (no `rgbmatrix`), mirroring the existing suite:
 |--------------------|---------|
 | Data source        | adsb.fi (free, no key) |
 | Refresh interval   | 30 s |
-| Radius             | 15 nm |
+| Radius             | 10 nm |
 | Max aircraft       | 8 (nearest) |
 | Ticker text color  | orange (board-wide) |
 | Airline dot        | brand color; gray for unknown/private |

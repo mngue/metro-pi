@@ -216,7 +216,7 @@ class FlightsFetcher(threading.Thread):
         return Trains.get_station_coords()
 
     def run(self):
-        radius = int(os.environ.get("FLIGHT_RADIUS_NM", 15))
+        radius = int(os.environ.get("FLIGHT_RADIUS_NM", 10))
         try:
             coords = self._resolve_coords()
         except Exception as e:
