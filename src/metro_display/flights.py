@@ -55,10 +55,14 @@ class Flights:
                 lat, lon = ac.get("lat"), ac.get("lon")
                 if lat is None or lon is None:
                     continue
+                alt_baro = ac.get("alt_baro")
+                # Skip aircraft on the ground; the ticker is for planes in flight.
+                if isinstance(alt_baro, str) and alt_baro.lower() == "ground":
+                    continue
                 flights.append({
                     "callsign": callsign,
                     "airline": airline,
-                    "altitude": format_altitude(ac.get("alt_baro")),
+                    "altitude": format_altitude(alt_baro),
                     "direction": compass_direction(ac.get("track")),
                     "distance_mi": haversine_miles(home_lat, home_lon, lat, lon),
                 })

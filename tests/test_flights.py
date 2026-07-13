@@ -97,7 +97,7 @@ def test_get_nearby_parses_sorts_and_caps():
              "lat": 38.95, "lon": -77.04},
             {"hex": "b2", "flight": "DAL88  ", "alt_baro": 12000, "track": 45,
              "lat": 38.99, "lon": -77.04},
-            {"hex": "c3", "flight": "", "alt_baro": "ground", "track": 0,
+            {"hex": "c3", "flight": "", "alt_baro": 500, "track": 0,
              "lat": 38.90, "lon": -77.04},
         ]
     }
@@ -109,13 +109,30 @@ def test_get_nearby_parses_sorts_and_caps():
     assert [f["callsign"] for f in result] == ["c3", "UAL245", "DAL88"]
     # blank callsign falls back to hex, non-alpha prefix -> airline None
     assert result[0] == {"callsign": "c3", "airline": None,
-                         "altitude": "GND", "direction": "N",
+                         "altitude": "500", "direction": "N",
                          "distance_mi": result[0]["distance_mi"]}
     assert result[0]["distance_mi"] == 0
     # airline is the 3-letter alpha prefix
     assert result[1]["airline"] == "UAL"
     assert result[1]["altitude"] == "35000"
     assert result[1]["direction"] == "SW"
+
+
+def test_get_nearby_excludes_grounded_aircraft():
+    mock_response = {
+        "aircraft": [
+            {"hex": "g1", "flight": "AAL100 ", "alt_baro": "ground", "track": 0,
+             "lat": 38.90, "lon": -77.04},
+            {"hex": "a1", "flight": "UAL245 ", "alt_baro": 35000, "track": 225,
+             "lat": 38.95, "lon": -77.04},
+        ]
+    }
+    with patch("metro_display.flights.requests.get") as mock_get:
+        mock_get.return_value.json.return_value = mock_response
+        result = Flights.get_nearby([38.90, -77.04], 15)
+
+    # ground aircraft dropped even though it is nearest
+    assert [f["callsign"] for f in result] == ["UAL245"]
 
 
 def test_get_nearby_caps_at_eight():
