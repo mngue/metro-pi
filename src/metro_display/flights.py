@@ -62,6 +62,7 @@ class Flights:
                 flights.append({
                     "callsign": callsign,
                     "airline": airline,
+                    "aircraft_type": (ac.get("t") or "").strip() or None,
                     "altitude": format_altitude(alt_baro),
                     "direction": compass_direction(ac.get("track")),
                     "distance_mi": haversine_miles(home_lat, home_lon, lat, lon),
