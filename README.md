@@ -55,3 +55,7 @@ make run
 ```bash
 make test
 ```
+
+## Attribution
+
+Flight data provided by [adsb.fi](https://adsb.fi/) for personal, non-commercial use.

@@ -1,6 +1,8 @@
 # data_store.py
+import os
 import threading
 import time
+from .flights import Flights
 from .news import News
 from .trains import Trains
 from .weather import Weather
@@ -17,6 +19,7 @@ class DataStore:
         self._trains_lock = threading.Lock()
         self._weather_lock = threading.Lock()
         self._news_lock = threading.Lock()
+        self._flights_lock = threading.Lock()
 
         self._trains = []
         self._trains_error = False
@@ -26,6 +29,9 @@ class DataStore:
 
         self._news = ""
         self._news_error = False
+
+        self._flights = []
+        self._flights_error = False
 
     # --- Trains ---
 
@@ -74,6 +80,22 @@ class DataStore:
     def set_news_error(self):
         with self._news_lock:
             self._news_error = True
+
+    # --- Flights ---
+
+    def get_flights(self):
+        """Returns (flights_list, error_bool)."""
+        with self._flights_lock:
+            return self._flights, self._flights_error
+
+    def set_flights(self, data):
+        with self._flights_lock:
+            self._flights = data
+            self._flights_error = False
+
+    def set_flights_error(self):
+        with self._flights_lock:
+            self._flights_error = True
 
 
 class TrainsFetcher(threading.Thread):
@@ -171,4 +193,49 @@ class NewsFetcher(threading.Thread):
             except Exception as e:
                 print(f"NewsFetcher error: {e}")
                 self._data_store.set_news_error()
+            self._stop_event.wait(self._interval)
+
+
+class FlightsFetcher(threading.Thread):
+    """Fetches nearby aircraft every `interval` seconds in the background."""
+
+    def __init__(self, data_store, interval=30):
+        super().__init__(daemon=True)
+        self._data_store = data_store
+        self._interval = interval
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+
+    def _resolve_coords(self):
+        lat = os.environ.get("FLIGHT_LAT")
+        lon = os.environ.get("FLIGHT_LON")
+        if lat and lon:
+            return [float(lat), float(lon)]
+        return Trains.get_station_coords()
+
+    def run(self):
+        radius = int(os.environ.get("FLIGHT_RADIUS_NM", 10))
+        try:
+            coords = self._resolve_coords()
+        except Exception as e:
+            print(f"FlightsFetcher: could not resolve coords: {e}")
+            self._data_store.set_flights_error()
+            return
+        if not coords:
+            print("FlightsFetcher: no coords available")
+            self._data_store.set_flights_error()
+            return
+
+        while not self._stop_event.is_set():
+            try:
+                result = Flights.get_nearby(coords, radius)
+                print(f"FlightsFetcher: {len(result)} aircraft overhead")
+                self._data_store.set_flights(result)
+            except StopIteration:
+                return
+            except Exception as e:
+                print(f"FlightsFetcher error: {e}")
+                self._data_store.set_flights_error()
             self._stop_event.wait(self._interval)
