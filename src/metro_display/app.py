@@ -36,22 +36,34 @@ rail_colors = {
 
 # Flight ticker layout (freed by dropping train row 6)
 FLIGHT_TICKER_Y = 94  # text baseline
-FLIGHT_DOT_Y = 89     # top of the 3x3 airline dot
+FLIGHT_CHIP_Y = 88    # top of the airline livery chip
+FLIGHT_CHIP_H = 7     # chip height in px (full strip)
+FLIGHT_CHIP_W = 4     # chip width in px
 
-# Airline dot colors keyed by ICAO callsign prefix (RGB tuples for SetPixel)
+# Airline livery chips keyed by ICAO callsign prefix. Each value is a top-to-
+# bottom stack of 2-3 RGB bands rendered as a full-height chip (like a tail fin).
+_REGIONAL = [(120, 120, 130), (185, 185, 190)]  # neutral silver for feeder ops
 airline_colors = {
-    "UAL": (30, 90, 220),    # United - blue
-    "DAL": (200, 30, 40),    # Delta - red
-    "AAL": (0, 150, 210),    # American - blue
-    "SWA": (240, 170, 0),    # Southwest - gold
-    "JBU": (0, 110, 220),    # JetBlue - blue
-    "FFT": (0, 160, 80),     # Frontier - green
-    "NKS": (255, 220, 0),    # Spirit - yellow
-    "ASA": (0, 120, 150),    # Alaska - teal
-    "UPS": (140, 80, 20),    # UPS - brown
-    "FDX": (150, 60, 210),   # FedEx - purple
+    "UAL": [(10, 40, 120), (60, 140, 230)],                # United - navy/blue
+    "DAL": [(200, 30, 40), (20, 40, 120)],                 # Delta - red/navy
+    "AAL": [(220, 40, 50), (220, 220, 220), (30, 80, 180)],  # American - flag
+    "SWA": [(40, 50, 140), (210, 40, 50), (240, 180, 0)],  # Southwest - heart
+    "JBU": [(0, 70, 160), (120, 180, 230)],                # JetBlue - blues
+    "FFT": [(0, 150, 70), (230, 230, 230)],                # Frontier - green/white
+    "NKS": [(255, 220, 0), (30, 30, 30)],                  # Spirit - yellow/black
+    "ASA": [(0, 90, 130), (0, 140, 110)],                  # Alaska - teal/green
+    "UPS": [(90, 50, 20), (210, 160, 40)],                 # UPS - brown/gold
+    "FDX": [(120, 40, 180), (255, 110, 0)],                # FedEx - purple/orange
+    # Regional feeders (American Eagle / United Express / Delta Connection).
+    # One operator serves several brands, so a neutral silver avoids guessing.
+    "RPA": _REGIONAL,  # Republic
+    "ENY": _REGIONAL,  # Envoy
+    "JIA": _REGIONAL,  # PSA
+    "SKW": _REGIONAL,  # SkyWest
+    "GJS": _REGIONAL,  # GoJet
+    "AWI": _REGIONAL,  # Air Wisconsin
 }
-airline_default = (160, 160, 160)  # unknown / private aircraft
+airline_default = [(100, 100, 100), (160, 160, 160)]  # unknown carrier
 
 # Temperature and humidity color helpers (moved from weather.py)
 _blue = graphics.Color(77, 166, 255)
@@ -267,20 +279,21 @@ class MetroDisplay(Base):
             for dy in range(2):
                 self.canvas.SetPixel(x + dx, y + dy, 255, 0, 0)
 
-    def _draw_flight_dot(self, x, y, rgb):
-        """Draw a 3x3 airline-colored dot for the flight ticker."""
-        r, g, b = rgb
-        for dx in range(3):
-            for dy in range(3):
-                self.canvas.SetPixel(x + dx, y + dy, r, g, b)
+    def _draw_flight_chip(self, x, palette):
+        """Draw a full-height airline livery chip: 2-3 stacked color bands."""
+        bands = len(palette)
+        for dy in range(FLIGHT_CHIP_H):
+            r, g, b = palette[dy * bands // FLIGHT_CHIP_H]
+            for dx in range(FLIGHT_CHIP_W):
+                self.canvas.SetPixel(x + dx, FLIGHT_CHIP_Y + dy, r, g, b)
 
     def _draw_flights(self, flights, x_pos):
         """Draw the scrolling flight strip; returns total strip width."""
         layout = flight_strip_layout(flights, int(x_pos))
         for seg in layout["segments"]:
             if seg["has_dot"]:
-                rgb = airline_colors.get(seg["airline"], airline_default)
-                self._draw_flight_dot(seg["dot_x"], FLIGHT_DOT_Y, rgb)
+                palette = airline_colors.get(seg["airline"], airline_default)
+                self._draw_flight_chip(seg["dot_x"], palette)
             graphics.DrawText(
                 self.canvas, body_font, seg["text_x"], FLIGHT_TICKER_Y, orange, seg["text"]
             )

@@ -1,14 +1,17 @@
 """Pure geometry for the bottom flight ticker. No display/rgbmatrix imports."""
 
 CHAR_W = 5          # body font is 5px wide fixed
-DOT_WIDTH = 4       # 3px airline dot + 1px gap before text
+DOT_WIDTH = 5       # 4px airline livery chip + 1px gap before text
 ENTRY_GAP = 5       # blank space between flight entries
 EMPTY_TEXT = "No flights overhead"
 
 
 def format_flight_entry(flight):
-    """Just the callsign; the airline dot carries the rest of the flair."""
-    return flight["callsign"]
+    """Compact 'CALLSIGN ALTITUDEft DIR', dropping DIR when unknown."""
+    text = f"{flight['callsign']} {flight['altitude']}ft"
+    if flight.get("direction"):
+        text += f" {flight['direction']}"
+    return text
 
 
 def _entries(flights):
