@@ -52,6 +52,10 @@ class Flights:
                 callsign = (ac.get("flight") or "").strip() or ac.get("hex", "")
                 prefix = callsign[:3]
                 airline = prefix if len(prefix) == 3 and prefix.isalpha() else None
+                # Show only identifiable carriers; private/GA aircraft (no ICAO
+                # airline code, incl. privacy-blocked LADD/PIA jets) are skipped.
+                if airline is None:
+                    continue
                 lat, lon = ac.get("lat"), ac.get("lon")
                 if lat is None or lon is None:
                     continue
@@ -62,7 +66,6 @@ class Flights:
                 flights.append({
                     "callsign": callsign,
                     "airline": airline,
-                    "aircraft_type": (ac.get("t") or "").strip() or None,
                     "altitude": format_altitude(alt_baro),
                     "direction": compass_direction(ac.get("track")),
                     "distance_mi": haversine_miles(home_lat, home_lon, lat, lon),

@@ -37,7 +37,7 @@ def test_get_nearby_reads_v2_aircraft_key():
     # adsb.fi v2 returns the array under "aircraft", not "ac".
     mock_response = {
         "aircraft": [
-            {"hex": "a4", "flight": "N372TA ", "alt_baro": 1050, "track": 318,
+            {"hex": "a4", "flight": "AAL372 ", "alt_baro": 1050, "track": 318,
              "lat": 39.083, "lon": -77.624},
         ]
     }
@@ -46,7 +46,7 @@ def test_get_nearby_reads_v2_aircraft_key():
         result = Flights.get_nearby([38.912919, -77.022194], 30)
 
     assert len(result) == 1
-    assert result[0]["callsign"] == "N372TA"
+    assert result[0]["callsign"] == "AAL372"
     assert result[0]["altitude"] == "1050"
 
 
@@ -97,7 +97,7 @@ def test_get_nearby_parses_sorts_and_caps():
              "lat": 38.95, "lon": -77.04},
             {"hex": "b2", "flight": "DAL88  ", "alt_baro": 12000, "track": 45,
              "lat": 38.99, "lon": -77.04},
-            {"hex": "c3", "flight": "", "alt_baro": 500, "track": 0,
+            {"hex": "c3", "flight": "SWA5   ", "alt_baro": 500, "track": 0,
              "lat": 38.90, "lon": -77.04},
         ]
     }
@@ -105,13 +105,11 @@ def test_get_nearby_parses_sorts_and_caps():
         mock_get.return_value.json.return_value = mock_response
         result = Flights.get_nearby([38.90, -77.04], 15)
 
-    # nearest-first: c3 (same point) < a1 < b2
-    assert [f["callsign"] for f in result] == ["c3", "UAL245", "DAL88"]
-    # blank callsign falls back to hex, non-alpha prefix -> airline None
-    assert result[0] == {"callsign": "c3", "airline": None,
-                         "aircraft_type": None, "altitude": "500",
-                         "direction": "N",
-                         "distance_mi": result[0]["distance_mi"]}
+    # nearest-first: SWA5 (same point) < UAL245 < DAL88
+    assert [f["callsign"] for f in result] == ["SWA5", "UAL245", "DAL88"]
+    assert result[0]["airline"] == "SWA"
+    assert result[0]["altitude"] == "500"
+    assert result[0]["direction"] == "N"
     assert result[0]["distance_mi"] == 0
     # airline is the 3-letter alpha prefix
     assert result[1]["airline"] == "UAL"
@@ -119,22 +117,22 @@ def test_get_nearby_parses_sorts_and_caps():
     assert result[1]["direction"] == "SW"
 
 
-def test_get_nearby_parses_aircraft_type():
+def test_get_nearby_excludes_private_aircraft():
+    # No ICAO airline prefix (registration / hex fallback) -> filtered out,
+    # even when nearest. Covers privacy-blocked GA jets like N-numbers.
     mock_response = {
         "aircraft": [
-            {"hex": "a1", "flight": "UAL245 ", "t": "B738", "alt_baro": 35000,
-             "track": 225, "lat": 38.95, "lon": -77.04},
-            {"hex": "b2", "flight": "N412SR ", "alt_baro": 4500,
-             "track": 45, "lat": 38.99, "lon": -77.04},
+            {"hex": "n1", "flight": "N684DT ", "alt_baro": 550, "track": 90,
+             "lat": 38.90, "lon": -77.04},
+            {"hex": "a1", "flight": "UAL245 ", "alt_baro": 35000, "track": 225,
+             "lat": 38.95, "lon": -77.04},
         ]
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
         result = Flights.get_nearby([38.90, -77.04], 15)
 
-    assert result[0]["aircraft_type"] == "B738"
-    # missing 't' -> None
-    assert result[1]["aircraft_type"] is None
+    assert [f["callsign"] for f in result] == ["UAL245"]
 
 
 def test_get_nearby_excludes_grounded_aircraft():
