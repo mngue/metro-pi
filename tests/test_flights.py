@@ -49,6 +49,21 @@ def test_get_nearby_null_altitude_aircraft_is_not_dropped():
     assert result[0]["altitude"] == "?"
 
 
+def test_get_nearby_missing_altitude_key_renders_unknown():
+    mock_response = {
+        "ac": [
+            {"hex": "e5", "flight": "SWA11 ", "track": 90,
+             "lat": 38.901, "lon": -77.04},
+        ]
+    }
+    with patch("metro_display.flights.requests.get") as mock_get:
+        mock_get.return_value.json.return_value = mock_response
+        result = Flights.get_nearby([38.90, -77.04], 15)
+
+    assert len(result) == 1
+    assert result[0]["altitude"] == "?"
+
+
 def test_haversine_zero_distance():
     assert haversine_miles(38.90, -77.04, 38.90, -77.04) == 0
 
