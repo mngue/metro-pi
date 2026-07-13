@@ -47,7 +47,8 @@ class Flights:
             url = API_URL.format(lat=home_lat, lon=home_lon, dist=radius_nm)
             response = requests.get(url, timeout=10).json()
             flights = []
-            for ac in response.get("ac", []):
+            # adsb.fi v2 returns the array under "aircraft"; "ac" is a legacy fallback.
+            for ac in response.get("aircraft", response.get("ac", [])):
                 callsign = (ac.get("flight") or "").strip() or ac.get("hex", "")
                 prefix = callsign[:3]
                 airline = prefix if len(prefix) == 3 and prefix.isalpha() else None

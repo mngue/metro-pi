@@ -33,6 +33,23 @@ def test_format_altitude_handles_ground_and_numbers():
     assert format_altitude(None) == "?"
 
 
+def test_get_nearby_reads_v2_aircraft_key():
+    # adsb.fi v2 returns the array under "aircraft", not "ac".
+    mock_response = {
+        "aircraft": [
+            {"hex": "a4", "flight": "N372TA ", "alt_baro": 1050, "track": 318,
+             "lat": 39.083, "lon": -77.624},
+        ]
+    }
+    with patch("metro_display.flights.requests.get") as mock_get:
+        mock_get.return_value.json.return_value = mock_response
+        result = Flights.get_nearby([38.912919, -77.022194], 30)
+
+    assert len(result) == 1
+    assert result[0]["callsign"] == "N372TA"
+    assert result[0]["altitude"] == "1050"
+
+
 def test_get_nearby_null_altitude_aircraft_is_not_dropped():
     mock_response = {
         "ac": [
