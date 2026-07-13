@@ -36,8 +36,8 @@ rail_colors = {
 
 # Flight ticker layout (freed by dropping train row 6)
 FLIGHT_TICKER_Y = 94  # text baseline
-FLIGHT_CHIP_Y = 89    # top of the airline livery chip (matches cap height)
-FLIGHT_CHIP_H = 6     # chip height in px (= body_font CAP_HEIGHT, rows y89-94)
+FLIGHT_CHIP_Y = 88    # top of the airline livery chip (aligns to glyph ink)
+FLIGHT_CHIP_H = 6     # chip height in px (= glyph ink rows y88-93)
 FLIGHT_CHIP_W = 4     # chip width in px
 
 # Airline livery chips keyed by ICAO callsign prefix. Each value is a top-to-
