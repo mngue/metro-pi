@@ -308,11 +308,11 @@ class MetroDisplay(Base):
                                 graphics.DrawText(self.canvas, body_font, 0, 30, orange, info_text)
 
                         if stocks_error:
-                            self._draw_error_dot(0, 34)
+                            self._draw_error_dot(10, 34)
                         if sports_error:
-                            self._draw_error_dot(3, 34)
+                            self._draw_error_dot(13, 34)
                         if golf_error:
-                            self._draw_error_dot(6, 34)
+                            self._draw_error_dot(16, 34)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
