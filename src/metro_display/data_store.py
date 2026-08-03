@@ -3,7 +3,10 @@ import os
 import threading
 import time
 from .flights import Flights
+from .golf import Golf
 from .news import News
+from .sports import Sports
+from .stocks import Stocks
 from .trains import Trains
 from .weather import Weather
 
@@ -32,6 +35,18 @@ class DataStore:
 
         self._flights = []
         self._flights_error = False
+
+        self._stocks_lock = threading.Lock()
+        self._stocks = []
+        self._stocks_error = False
+
+        self._sports_lock = threading.Lock()
+        self._sports = []
+        self._sports_error = False
+
+        self._golf_lock = threading.Lock()
+        self._golf = []
+        self._golf_error = False
 
     # --- Trains ---
 
@@ -96,6 +111,54 @@ class DataStore:
     def set_flights_error(self):
         with self._flights_lock:
             self._flights_error = True
+
+    # --- Stocks ---
+
+    def get_stocks(self):
+        """Returns (stocks_list, error_bool)."""
+        with self._stocks_lock:
+            return self._stocks, self._stocks_error
+
+    def set_stocks(self, data):
+        with self._stocks_lock:
+            self._stocks = data
+            self._stocks_error = False
+
+    def set_stocks_error(self):
+        with self._stocks_lock:
+            self._stocks_error = True
+
+    # --- Sports ---
+
+    def get_sports(self):
+        """Returns (sports_list, error_bool)."""
+        with self._sports_lock:
+            return self._sports, self._sports_error
+
+    def set_sports(self, data):
+        with self._sports_lock:
+            self._sports = data
+            self._sports_error = False
+
+    def set_sports_error(self):
+        with self._sports_lock:
+            self._sports_error = True
+
+    # --- Golf ---
+
+    def get_golf(self):
+        """Returns (golf_list, error_bool)."""
+        with self._golf_lock:
+            return self._golf, self._golf_error
+
+    def set_golf(self, data):
+        with self._golf_lock:
+            self._golf = data
+            self._golf_error = False
+
+    def set_golf_error(self):
+        with self._golf_lock:
+            self._golf_error = True
 
 
 class TrainsFetcher(threading.Thread):
@@ -238,4 +301,79 @@ class FlightsFetcher(threading.Thread):
             except Exception as e:
                 print(f"FlightsFetcher error: {e}")
                 self._data_store.set_flights_error()
+            self._stop_event.wait(self._interval)
+
+
+class StocksFetcher(threading.Thread):
+    """Fetches stock indices every `interval` seconds in the background."""
+
+    def __init__(self, data_store, interval=120):
+        super().__init__(daemon=True)
+        self._data_store = data_store
+        self._interval = interval
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+
+    def run(self):
+        while not self._stop_event.is_set():
+            try:
+                result = Stocks.get_indices()
+                self._data_store.set_stocks(result)
+            except StopIteration:
+                return
+            except Exception as e:
+                print(f"StocksFetcher error: {e}")
+                self._data_store.set_stocks_error()
+            self._stop_event.wait(self._interval)
+
+
+class SportsFetcher(threading.Thread):
+    """Fetches active-team sports status every `interval` seconds in the background."""
+
+    def __init__(self, data_store, interval=60):
+        super().__init__(daemon=True)
+        self._data_store = data_store
+        self._interval = interval
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+
+    def run(self):
+        while not self._stop_event.is_set():
+            try:
+                result = Sports.get_active_teams()
+                self._data_store.set_sports(result)
+            except StopIteration:
+                return
+            except Exception as e:
+                print(f"SportsFetcher error: {e}")
+                self._data_store.set_sports_error()
+            self._stop_event.wait(self._interval)
+
+
+class GolfFetcher(threading.Thread):
+    """Fetches the PGA leaderboard every `interval` seconds in the background."""
+
+    def __init__(self, data_store, interval=120):
+        super().__init__(daemon=True)
+        self._data_store = data_store
+        self._interval = interval
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+
+    def run(self):
+        while not self._stop_event.is_set():
+            try:
+                result = Golf.get_leaderboard()
+                self._data_store.set_golf(result)
+            except StopIteration:
+                return
+            except Exception as e:
+                print(f"GolfFetcher error: {e}")
+                self._data_store.set_golf_error()
             self._stop_event.wait(self._interval)

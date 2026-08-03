@@ -3,7 +3,16 @@ import os
 import threading
 import time
 from unittest.mock import patch
-from metro_display.data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher, FlightsFetcher
+from metro_display.data_store import (
+    DataStore,
+    TrainsFetcher,
+    WeatherFetcher,
+    NewsFetcher,
+    FlightsFetcher,
+    StocksFetcher,
+    SportsFetcher,
+    GolfFetcher,
+)
 
 
 # --- Trains ---
@@ -421,3 +430,231 @@ def test_flights_fetcher_sets_error_when_no_coords():
 
     _, error = ds.get_flights()
     assert error == True
+
+
+# --- Stocks ---
+
+def test_get_stocks_default_is_empty_list():
+    ds = DataStore()
+    data, error = ds.get_stocks()
+    assert data == []
+    assert error == False
+
+
+def test_set_stocks_stores_data_and_clears_error():
+    ds = DataStore()
+    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    ds.set_stocks_error()
+    ds.set_stocks(stocks)
+    data, error = ds.get_stocks()
+    assert data == stocks
+    assert error == False
+
+
+def test_set_stocks_error_preserves_stale_data():
+    ds = DataStore()
+    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    ds.set_stocks(stocks)
+    ds.set_stocks_error()
+    data, error = ds.get_stocks()
+    assert data == stocks
+    assert error == True
+
+
+def test_stocks_fetcher_stores_result_on_success():
+    ds = DataStore()
+    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+
+    with patch('metro_display.data_store.Stocks.get_indices', return_value=stocks):
+        fetcher = StocksFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_stocks()
+    assert data == stocks
+    assert error == False
+
+
+def test_stocks_fetcher_sets_error_on_exception():
+    ds = DataStore()
+
+    with patch('metro_display.data_store.Stocks.get_indices', side_effect=Exception("API down")):
+        fetcher = StocksFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_stocks()
+    assert error == True
+
+
+def test_stocks_fetcher_clears_error_on_recovery():
+    ds = DataStore()
+    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+
+    side_effects = [Exception("timeout"), stocks]
+    with patch('metro_display.data_store.Stocks.get_indices', side_effect=side_effects):
+        fetcher = StocksFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.25)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_stocks()
+    assert data == stocks
+    assert error == False
+
+
+# --- Sports ---
+
+def test_get_sports_default_is_empty_list():
+    ds = DataStore()
+    data, error = ds.get_sports()
+    assert data == []
+    assert error == False
+
+
+def test_set_sports_stores_data_and_clears_error():
+    ds = DataStore()
+    sports = [{'code': 'COM', 'status': 'live', 'opponent': 'DAL', 'score': '24-17', 'period': 'Q4', 'clock': '2:15'}]
+    ds.set_sports_error()
+    ds.set_sports(sports)
+    data, error = ds.get_sports()
+    assert data == sports
+    assert error == False
+
+
+def test_set_sports_error_preserves_stale_data():
+    ds = DataStore()
+    sports = [{'code': 'COM', 'status': 'live', 'opponent': 'DAL', 'score': '24-17', 'period': 'Q4', 'clock': '2:15'}]
+    ds.set_sports(sports)
+    ds.set_sports_error()
+    data, error = ds.get_sports()
+    assert data == sports
+    assert error == True
+
+
+def test_sports_fetcher_stores_result_on_success():
+    ds = DataStore()
+    sports = [{'code': 'COM', 'status': 'live', 'opponent': 'DAL', 'score': '24-17', 'period': 'Q4', 'clock': '2:15'}]
+
+    with patch('metro_display.data_store.Sports.get_active_teams', return_value=sports):
+        fetcher = SportsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_sports()
+    assert data == sports
+    assert error == False
+
+
+def test_sports_fetcher_sets_error_on_exception():
+    ds = DataStore()
+
+    with patch('metro_display.data_store.Sports.get_active_teams', side_effect=Exception("API down")):
+        fetcher = SportsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_sports()
+    assert error == True
+
+
+def test_sports_fetcher_clears_error_on_recovery():
+    ds = DataStore()
+    sports = [{'code': 'COM', 'status': 'live', 'opponent': 'DAL', 'score': '24-17', 'period': 'Q4', 'clock': '2:15'}]
+
+    side_effects = [Exception("timeout"), sports]
+    with patch('metro_display.data_store.Sports.get_active_teams', side_effect=side_effects):
+        fetcher = SportsFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.25)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_sports()
+    assert data == sports
+    assert error == False
+
+
+# --- Golf ---
+
+def test_get_golf_default_is_empty_list():
+    ds = DataStore()
+    data, error = ds.get_golf()
+    assert data == []
+    assert error == False
+
+
+def test_set_golf_stores_data_and_clears_error():
+    ds = DataStore()
+    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    ds.set_golf_error()
+    ds.set_golf(golf)
+    data, error = ds.get_golf()
+    assert data == golf
+    assert error == False
+
+
+def test_set_golf_error_preserves_stale_data():
+    ds = DataStore()
+    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    ds.set_golf(golf)
+    ds.set_golf_error()
+    data, error = ds.get_golf()
+    assert data == golf
+    assert error == True
+
+
+def test_golf_fetcher_stores_result_on_success():
+    ds = DataStore()
+    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+
+    with patch('metro_display.data_store.Golf.get_leaderboard', return_value=golf):
+        fetcher = GolfFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_golf()
+    assert data == golf
+    assert error == False
+
+
+def test_golf_fetcher_sets_error_on_exception():
+    ds = DataStore()
+
+    with patch('metro_display.data_store.Golf.get_leaderboard', side_effect=Exception("API down")):
+        fetcher = GolfFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    _, error = ds.get_golf()
+    assert error == True
+
+
+def test_golf_fetcher_clears_error_on_recovery():
+    ds = DataStore()
+    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+
+    side_effects = [Exception("timeout"), golf]
+    with patch('metro_display.data_store.Golf.get_leaderboard', side_effect=side_effects):
+        fetcher = GolfFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.25)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_golf()
+    assert data == golf
+    assert error == False
