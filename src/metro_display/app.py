@@ -9,8 +9,18 @@ load_dotenv()  # must run before any module reads os.environ
 
 from .base import Base
 from .matrix_backend import graphics
-from .data_store import DataStore, TrainsFetcher, WeatherFetcher, NewsFetcher, FlightsFetcher
+from .data_store import (
+    DataStore,
+    TrainsFetcher,
+    WeatherFetcher,
+    NewsFetcher,
+    FlightsFetcher,
+    StocksFetcher,
+    SportsFetcher,
+    GolfFetcher,
+)
 from .flight_ticker import flight_strip_layout
+from .info_rotation import InfoRotation, format_stocks_text, format_sports_text, format_golf_text
 from .no_alert_animation import (
     ALERT_ANIMATION_Y,
     alert_cat_strip_layout,
@@ -126,18 +136,25 @@ class MetroDisplay(Base):
         WeatherFetcher(data_store).start()
         NewsFetcher(data_store).start()
         FlightsFetcher(data_store).start()
+        StocksFetcher(data_store).start()
+        SportsFetcher(data_store).start()
+        GolfFetcher(data_store).start()
 
         weather_x_pos = 0.0
         alert_x_pos = 0.0
         news_x_pos = 0.0
         flight_x_pos = 0.0
+        info_x_pos = 0.0
         weather_loop_0 = time.monotonic()
         alert_loop_0 = time.monotonic()
         news_loop_0 = time.monotonic()
         flight_loop_0 = time.monotonic()
+        info_loop_0 = time.monotonic()
         dim_loop_0 = time.monotonic()
         last_tick = time.monotonic()
         no_alert_animation = animation_from_env()
+        info_rotation = InfoRotation()
+        info_prev_type = None
 
         self._check_dim_time()
 
@@ -248,7 +265,54 @@ class MetroDisplay(Base):
                             self._draw_alert_ticker(alert, 0, now)
                     else:
                         alert_x_pos = 0.0
-                        self._draw_no_alert_animation(no_alert_animation, now)
+                        stocks, stocks_error = data_store.get_stocks()
+                        sports, sports_error = data_store.get_sports()
+                        golf, golf_error = data_store.get_golf()
+
+                        available_types = ["cat"]
+                        if stocks:
+                            available_types.append("stocks")
+                        if sports:
+                            available_types.append("sports")
+                        if golf:
+                            available_types.append("golf")
+
+                        info_type = info_rotation.current(now, available_types)
+                        if info_type != info_prev_type:
+                            info_x_pos = 0.0
+                            info_loop_0 = now
+                            info_prev_type = info_type
+
+                        if info_type == "cat":
+                            self._draw_no_alert_animation(no_alert_animation, now)
+                        else:
+                            info_text = {
+                                "stocks": format_stocks_text(stocks),
+                                "sports": format_sports_text(sports),
+                                "golf": format_golf_text(golf),
+                            }[info_type]
+                            info_len = graphics.DrawText(
+                                self.canvas, body_font, int(info_x_pos), 30, orange, info_text
+                            )
+                            if info_len > self.canvas.width:
+                                if info_x_pos >= 0:
+                                    if now - info_loop_0 >= 2.0:
+                                        info_x_pos -= scroll_delta
+                                else:
+                                    info_x_pos -= scroll_delta
+                            else:
+                                info_x_pos = 0.0
+                            if int(info_x_pos) + info_len < 0 and info_len > self.canvas.width:
+                                info_x_pos = 0.0
+                                info_loop_0 = now
+                                graphics.DrawText(self.canvas, body_font, 0, 30, orange, info_text)
+
+                        if stocks_error:
+                            self._draw_error_dot(0, 34)
+                        if sports_error:
+                            self._draw_error_dot(3, 34)
+                        if golf_error:
+                            self._draw_error_dot(6, 34)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
