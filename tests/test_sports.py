@@ -121,7 +121,7 @@ def test_get_active_teams_skips_completed_games_when_finding_next_upcoming():
         }],
     }
     upcoming_event = {
-        "date": "2026-09-20T18:00Z",
+        "date": "2026-09-20T11:00Z",
         "competitions": [{
             "status": {"type": {"state": "pre", "completed": False}, "period": 0, "displayClock": "0:00"},
             "competitors": [

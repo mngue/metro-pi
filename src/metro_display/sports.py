@@ -50,7 +50,7 @@ def _team_status(team, now):
         if competition["status"]["type"]["state"] != "pre":
             continue
         event_date = _parse_espn_date(event["date"])
-        if now <= event_date < now + datetime.timedelta(days=LOOKAHEAD_DAYS + 1):
+        if now <= event_date <= now + datetime.timedelta(days=LOOKAHEAD_DAYS):
             return _upcoming_entry(team, competition, our_id, event_date)
         return None  # events are chronological; the nearest "pre" game is too far out
 
