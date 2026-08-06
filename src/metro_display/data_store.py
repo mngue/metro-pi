@@ -307,7 +307,7 @@ class FlightsFetcher(threading.Thread):
 class StocksFetcher(threading.Thread):
     """Fetches stock indices every `interval` seconds in the background."""
 
-    def __init__(self, data_store, interval=120):
+    def __init__(self, data_store, interval=300):
         super().__init__(daemon=True)
         self._data_store = data_store
         self._interval = interval
@@ -320,7 +320,10 @@ class StocksFetcher(threading.Thread):
         while not self._stop_event.is_set():
             try:
                 result = Stocks.get_indices()
-                self._data_store.set_stocks(result)
+                if result is None:
+                    self._data_store.set_stocks_error()
+                else:
+                    self._data_store.set_stocks(result)
             except StopIteration:
                 return
             except Exception as e:

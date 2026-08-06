@@ -491,6 +491,23 @@ def test_stocks_fetcher_sets_error_on_exception():
     assert error == True
 
 
+def test_stocks_fetcher_sets_error_and_preserves_stale_data_when_result_is_none():
+    ds = DataStore()
+    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    ds.set_stocks(stocks)
+
+    with patch('metro_display.data_store.Stocks.get_indices', return_value=None):
+        fetcher = StocksFetcher(ds, interval=0.05)
+        fetcher.start()
+        time.sleep(0.15)
+        fetcher.stop()
+        fetcher.join(timeout=1)
+
+    data, error = ds.get_stocks()
+    assert error == True
+    assert data == stocks
+
+
 def test_stocks_fetcher_clears_error_on_recovery():
     ds = DataStore()
     stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]

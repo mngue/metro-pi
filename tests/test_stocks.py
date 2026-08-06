@@ -44,11 +44,11 @@ def test_get_indices_skips_one_that_fails():
     assert [r["label"] for r in result] == ["DOW", "NASDAQ"]
 
 
-def test_get_indices_returns_empty_list_when_all_fail():
+def test_get_indices_returns_none_when_all_fail():
     with patch("metro_display.stocks.requests.get", side_effect=Exception("down")):
         result = Stocks.get_indices()
 
-    assert result == []
+    assert result is None
 
 
 def test_indices_config_has_three_major_indices():

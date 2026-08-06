@@ -13,7 +13,7 @@ class Stocks:
     @staticmethod
     def get_indices():
         """Return [{label, price, pct_change}, ...], one entry per index
-        that fetched successfully. [] if every index fails."""
+        that fetched successfully. None if every index fails."""
         results = []
         for index in INDICES:
             try:
@@ -30,4 +30,6 @@ class Stocks:
                 })
             except Exception as e:
                 print(f"Stocks: {index['label']} fetch error: {e}")
+        if not results:
+            return None
         return results
