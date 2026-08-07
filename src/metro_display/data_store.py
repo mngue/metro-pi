@@ -324,6 +324,7 @@ class StocksFetcher(threading.Thread):
                 if result is None:
                     self._data_store.set_stocks_error()
                 else:
+                    print(f"StocksFetcher: {len(result)} indices fetched")
                     self._data_store.set_stocks(result)
             except StopIteration:
                 return

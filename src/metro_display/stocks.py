@@ -21,6 +21,7 @@ class Stocks:
         present in the response. None if the request fails entirely or
         the response has no usable data for any tracked index."""
         try:
+            print("getting stocks")
             symbols = ",".join(index["symbol"] for index in INDICES)
             response = requests.get(
                 API_URL,
@@ -37,7 +38,10 @@ class Stocks:
                     "price": float(quote["close"]),
                     "pct_change": float(quote["percent_change"]),
                 })
-            return results or None
+            if not results:
+                print(f"Stocks: no usable quotes in response: {response}")
+                return None
+            return results
         except Exception as e:
             print(f"Stocks: fetch error: {e}")
             return None
