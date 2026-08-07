@@ -1,5 +1,6 @@
 # tests/test_fetchers.py
 import threading
+import time
 from unittest.mock import patch
 
 from metro_display.fetchers import PollingFetcher
@@ -138,14 +139,55 @@ def test_build_store_creates_a_state_per_source_with_its_default():
 
 
 def test_start_all_returns_one_running_fetcher_per_source():
+    """start_all must start one running daemon PollingFetcher per
+    registered source, without ever touching the network.
+
+    The real SOURCES factories for trains/news/stocks/sports/golf are
+    built with `_simple`, which captures the live fetch function
+    (trains.get_predictions, etc.) as a plain value when fetchers.py is
+    first imported — long before any test runs. Patching
+    `metro_display.trains.get_predictions` and friends afterwards has no
+    effect on that already-captured reference (confirmed by hand: it
+    still fires a real HTTP call), so the only reliable way to keep this
+    test hermetic is to swap out the SOURCES registry that start_all
+    reads, not the individual source functions. requests.get is also
+    guarded so any real network path that slipped through fails loudly
+    instead of quietly succeeding against the internet.
+    """
+    calls = []
+
+    def _stub_factory():
+        def fetch():
+            calls.append(1)
+            return ["stub"]
+        return fetch
+
+    # Same names/intervals as the real registry (so "one fetcher per
+    # source" stays a meaningful assertion) but a network-free factory.
+    stub_sources = tuple(s._replace(factory=_stub_factory) for s in SOURCES)
+
     store = build_store()
-    fetchers = start_all(store)
-    try:
-        assert len(fetchers) == len(SOURCES)
-        assert all(f.daemon for f in fetchers)
-    finally:
-        for f in fetchers:
-            f.stop()
+    with patch("metro_display.fetchers.SOURCES", stub_sources):
+        with patch("requests.get", side_effect=AssertionError("unexpected network call")):
+            fetchers = start_all(store)
+            try:
+                assert len(fetchers) == len(SOURCES)
+                assert all(f.daemon for f in fetchers)
+                assert all(f.is_alive() for f in fetchers)
+
+                # Every fetcher must actually be polling, not just
+                # "started": PollingFetcher.run() calls fetch() once
+                # immediately, before its first interval wait.
+                deadline = time.monotonic() + 1.0
+                while len(calls) < len(fetchers) and time.monotonic() < deadline:
+                    threading.Event().wait(0.01)
+                assert len(calls) >= len(fetchers)
+            finally:
+                for f in fetchers:
+                    f.stop()
+                for f in fetchers:
+                    f.join(timeout=1.0)
+                assert all(f.is_alive() is False for f in fetchers)
 
 
 def test_flights_factory_prefers_env_coords_over_station(monkeypatch):
