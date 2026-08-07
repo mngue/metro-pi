@@ -17,27 +17,24 @@ _HEADERS = {
 }
 
 
-class Stocks:
-    @staticmethod
-    def get_indices():
-        """Return [{label, pct_change}, ...], one entry per index that
-        fetched successfully. None if every index fails."""
-        print("getting stocks")
-        results = []
-        for index in INDICES:
-            try:
-                url = API_URL.format(symbol=index["symbol"])
-                response = requests.get(url, timeout=10, headers=_HEADERS).json()
-                meta = response["chart"]["result"][0]["meta"]
-                price = meta["regularMarketPrice"]
-                previous_close = meta.get("previousClose", meta.get("chartPreviousClose"))
-                pct_change = (price - previous_close) / previous_close * 100
-                results.append({
-                    "label": index["label"],
-                    "pct_change": pct_change,
-                })
-            except Exception as e:
-                print(f"Stocks: {index['label']} fetch error: {e}")
-        if not results:
-            return None
-        return results
+def get_indices():
+    """Return [{label, pct_change}, ...], one entry per index that
+    fetched successfully. Raises if every index fails."""
+    results = []
+    for index in INDICES:
+        try:
+            url = API_URL.format(symbol=index["symbol"])
+            response = requests.get(url, timeout=10, headers=_HEADERS).json()
+            meta = response["chart"]["result"][0]["meta"]
+            price = meta["regularMarketPrice"]
+            previous_close = meta.get("previousClose", meta.get("chartPreviousClose"))
+            pct_change = (price - previous_close) / previous_close * 100
+            results.append({
+                "label": index["label"],
+                "pct_change": pct_change,
+            })
+        except Exception as e:
+            print(f"Stocks: {index['label']} fetch error: {e}")
+    if not results:
+        raise RuntimeError("all indices failed to fetch")
+    return results

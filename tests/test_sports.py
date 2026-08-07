@@ -1,6 +1,7 @@
 # tests/test_sports.py
+import pytest
 from unittest.mock import patch, MagicMock
-from metro_display.sports import Sports, TEAMS
+from metro_display.sports import get_active_teams, TEAMS
 
 
 def _response(payload):
@@ -55,7 +56,7 @@ def test_get_active_teams_includes_live_game():
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
 
     assert len(result) == 1
     entry = result[0]
@@ -70,7 +71,7 @@ def test_get_active_teams_includes_live_game():
 def test_get_active_teams_omits_teams_with_no_live_game():
     responses = [_idle_response() for _ in TEAMS]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
 
     assert result == []
 
@@ -81,7 +82,7 @@ def test_get_active_teams_omits_teams_with_only_an_upcoming_game():
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
 
     assert result == []
 
@@ -104,7 +105,7 @@ def test_get_active_teams_omits_teams_with_only_a_completed_game():
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
 
     assert result == []
 
@@ -139,7 +140,7 @@ def test_get_active_teams_finds_live_game_among_other_events():
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
 
     assert len(result) == 1
     assert result[0]["opponent"] == "DAL"
@@ -152,6 +153,21 @@ def test_get_active_teams_skips_team_whose_request_fails():
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
     with patch("metro_display.sports.requests.get", side_effect=responses):
-        result = Sports.get_active_teams()
+        result = get_active_teams()
+
+    assert result == []
+
+
+def test_get_active_teams_raises_when_every_team_fails():
+    responses = [Exception("timeout") for _ in TEAMS]
+    with patch("metro_display.sports.requests.get", side_effect=responses):
+        with pytest.raises(RuntimeError, match="all teams failed to fetch"):
+            get_active_teams()
+
+
+def test_get_active_teams_returns_empty_when_all_teams_succeed_with_no_live_game():
+    responses = [_idle_response() for _ in TEAMS]
+    with patch("metro_display.sports.requests.get", side_effect=responses):
+        result = get_active_teams()
 
     assert result == []

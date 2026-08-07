@@ -7,32 +7,25 @@ _LEADING_SKIP = {"the"}
 _GENERIC_SUFFIXES = {"championship", "tournament", "classic", "invitational", "open"}
 
 
-class Golf:
-    @staticmethod
-    def get_leaderboard():
-        """Return {"tournament": short_name, "leaders": [{position, name, score}, ...]}
-        for the top TOP_N players. {} when there's no active tournament this
-        week, or on failure."""
-        try:
-            response = requests.get(LEADERBOARD_URL, timeout=10).json()
-            events = response.get("events", [])
-            if not events:
-                return {}
-            event = events[0]
-            competitors = event["competitions"][0]["competitors"]
-            competitors = sorted(competitors, key=lambda c: c["order"])[:TOP_N]
-            leaders = [
-                {
-                    "position": c["order"],
-                    "name": _short_player_name(c["athlete"]["fullName"]),
-                    "score": c["score"],
-                }
-                for c in competitors
-            ]
-            return {"tournament": _shorten_name(event.get("name", "")), "leaders": leaders}
-        except Exception as e:
-            print(f"Golf: fetch error: {e}")
-            return {}
+def get_leaderboard():
+    """Returns {"tournament": str, "leaders": [...]} for the top TOP_N.
+    Returns {} when there is no active tournament this week. Raises on
+    fetch or parse failure."""
+    response = requests.get(LEADERBOARD_URL, timeout=10).json()
+    events = response.get("events", [])
+    if not events:
+        return {}
+    event = events[0]
+    competitors = sorted(event["competitions"][0]["competitors"], key=lambda c: c["order"])[:TOP_N]
+    leaders = [
+        {
+            "position": c["order"],
+            "name": _short_player_name(c["athlete"]["fullName"]),
+            "score": c["score"],
+        }
+        for c in competitors
+    ]
+    return {"tournament": _shorten_name(event.get("name", "")), "leaders": leaders}
 
 
 def _short_player_name(full_name):

@@ -1,7 +1,8 @@
 # tests/test_flights.py
+import pytest
 from unittest.mock import patch
 from metro_display.flights import (
-    Flights,
+    get_nearby,
     compass_direction,
     haversine_miles,
     format_altitude,
@@ -43,7 +44,7 @@ def test_get_nearby_reads_v2_aircraft_key():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.912919, -77.022194], 30)
+        result = get_nearby([38.912919, -77.022194], 30)
 
     assert len(result) == 1
     assert result[0]["callsign"] == "AAL372"
@@ -59,7 +60,7 @@ def test_get_nearby_null_altitude_aircraft_is_not_dropped():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.90, -77.04], 15)
+        result = get_nearby([38.90, -77.04], 15)
 
     assert len(result) == 1
     assert result[0]["callsign"] == "SWA10"
@@ -75,7 +76,7 @@ def test_get_nearby_missing_altitude_key_renders_unknown():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.90, -77.04], 15)
+        result = get_nearby([38.90, -77.04], 15)
 
     assert len(result) == 1
     assert result[0]["altitude"] == "?"
@@ -103,7 +104,7 @@ def test_get_nearby_parses_sorts_and_caps():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.90, -77.04], 15)
+        result = get_nearby([38.90, -77.04], 15)
 
     # nearest-first: SWA5 (same point) < UAL245 < DAL88
     assert [f["callsign"] for f in result] == ["SWA5", "UAL245", "DAL88"]
@@ -130,7 +131,7 @@ def test_get_nearby_excludes_private_aircraft():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.90, -77.04], 15)
+        result = get_nearby([38.90, -77.04], 15)
 
     assert [f["callsign"] for f in result] == ["UAL245"]
 
@@ -146,7 +147,7 @@ def test_get_nearby_excludes_grounded_aircraft():
     }
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Flights.get_nearby([38.90, -77.04], 15)
+        result = get_nearby([38.90, -77.04], 15)
 
     # ground aircraft dropped even though it is nearest
     assert [f["callsign"] for f in result] == ["UAL245"]
@@ -160,11 +161,11 @@ def test_get_nearby_caps_at_eight():
     ]
     with patch("metro_display.flights.requests.get") as mock_get:
         mock_get.return_value.json.return_value = {"ac": ac}
-        result = Flights.get_nearby([38.90, -77.04], 50)
+        result = get_nearby([38.90, -77.04], 50)
     assert len(result) == 8
 
 
-def test_get_nearby_returns_empty_list_on_exception():
-    with patch("metro_display.flights.requests.get", side_effect=Exception("timeout")):
-        result = Flights.get_nearby([38.90, -77.04], 15)
-    assert result == []
+def test_get_nearby_raises_on_fetch_failure():
+    with patch('metro_display.flights.requests.get', side_effect=Exception("timeout")):
+        with pytest.raises(Exception, match="timeout"):
+            get_nearby([38.897, -77.007], 10)
