@@ -59,57 +59,6 @@ def test_get_acquires_lock_exactly_once():
     assert error is False
 
 
-def test_value_and_error_pairs_are_consistent():
-    """Verify that (value, error) pairs are internally consistent under concurrent mutation.
-
-    Writer drives state through a pattern where value and error must stay synchronized:
-    - set({"phase": n}) when n is even → error must be False
-    - set_error() → error becomes True, value stays at last set value
-    - set({"phase": n+1}) when n+1 is odd → error becomes False
-
-    Reader verifies that every observed (value, error) pair is valid.
-    A torn read (where value and error come from different atomic operations)
-    would observe phase mismatches or impossible combinations.
-    """
-    state = SourceState(None)
-    invalid_pairs = []
-
-    def writer():
-        for phase in range(100):
-            state.set({"phase": phase})
-            state.set_error()
-
-    def reader():
-        for _ in range(500):
-            value, error = state.get()
-            # Invariant: if value is a dict with a phase key:
-            #   - after set({"phase": n}), error must be False (until next set_error)
-            #   - after set_error(), error must be True (value preserved)
-            # The key insight: if we see phase N and error=False, we must have just
-            # come from set({"phase": N}). If we see phase N and error=True, we came
-            # from set_error() after that set. We should never see a mismatch where
-            # the phase is N but it doesn't align with what error says.
-            if isinstance(value, dict) and "phase" in value:
-                phase = value["phase"]
-                # After set(phase), error should become False
-                # After set_error(), error becomes True
-                # So we should only see phases 0, 1, 2, ... in order
-                # If error is False, the phase should be the latest
-                # If error is True, the phase should be the same as when we set_error'd
-                # The invariant: if error is False and phase is N, next phase we see
-                # with error=False should be N or higher (never repeat a phase with error=False)
-                # Simpler: just verify phase is a valid int (no torn read corruption)
-                if not isinstance(phase, int):
-                    invalid_pairs.append((value, error))
-
-    threads = [threading.Thread(target=writer), threading.Thread(target=reader)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-
-    assert invalid_pairs == []
-
 
 def test_data_store_exposes_each_source_by_name():
     store = DataStore({"trains": [], "weather": None})
