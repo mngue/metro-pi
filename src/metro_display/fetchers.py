@@ -1,10 +1,18 @@
 """Background polling for the data sources.
 
 One generic thread class serves every source. Sources that need setup
-(resolving station coordinates, say) express it as a factory: a callable
-run once on the thread that returns the actual fetch function. A factory
-that raises is a permanent failure — the error flag is set and the thread
-exits rather than retrying forever.
+express it as a factory: a callable run once on the thread that returns
+the actual fetch function. A factory that raises is a permanent failure
+— the error flag is set and the thread exits rather than retrying
+forever — so factories should only raise for setup that truly cannot
+succeed later (a malformed env var, say). Setup that depends on the
+network being reachable (resolving station coordinates, say) must NOT
+happen in the factory body: at boot, the network may not be up yet, and
+a factory failure there would permanently kill the thread with no
+retry. Instead, resolve such things lazily inside the returned fetch
+closure (caching the result once it succeeds) so a coords failure is
+just an ordinary transient fetch failure that the poll loop retries on
+its normal interval. See `_flights_factory` and `_weather_factory`.
 """
 import os
 import threading
@@ -63,30 +71,44 @@ def _simple(fetch):
 
 
 def _flights_factory():
-    """Resolves coords once, then polls aircraft within the configured radius."""
+    """Prefers FLIGHT_LAT/FLIGHT_LON (reading env vars cannot fail, so this
+    stays eager); otherwise falls back to the station lookup, resolved
+    lazily on first fetch and cached, so a coords failure at boot (network
+    not up yet) is an ordinary retryable poll failure rather than a
+    permanent one."""
     radius = int(os.environ.get("FLIGHT_RADIUS_NM", FLIGHT_RADIUS_DEFAULT))
-    coords = _flight_coords()
-    if not coords:
-        raise RuntimeError("no coordinates available for flights")
-    return lambda: flights.get_nearby(coords, radius)
+    state = {"coords": _env_flight_coords()}
+
+    def fetch():
+        if state["coords"] is None:
+            state["coords"] = trains.get_station_coords()
+        return flights.get_nearby(state["coords"], radius)
+
+    return fetch
 
 
-def _flight_coords():
+def _env_flight_coords():
     lat = os.environ.get("FLIGHT_LAT")
     lon = os.environ.get("FLIGHT_LON")
     if lat and lon:
         return [float(lat), float(lon)]
-    return trains.get_station_coords()
+    return None
 
 
 def _weather_factory(pollen_interval=POLLEN_INTERVAL):
-    """Resolves station coords once, then polls weather on the normal
-    interval while refreshing pollen on a much slower cadence. A pollen
-    failure keeps the last known value rather than dropping the field."""
-    coords = trains.get_station_coords()
-    state = {"pollen": None, "next_pollen": 0.0}
+    """Resolves station coords lazily on first fetch and caches them, then
+    polls weather on the normal interval while refreshing pollen on a much
+    slower cadence. Resolving lazily (rather than in the factory body)
+    means a coords failure at boot is an ordinary retryable poll failure
+    instead of permanently killing the thread. A pollen failure keeps the
+    last known value rather than dropping the field."""
+    state = {"coords": None, "pollen": None, "next_pollen": 0.0}
 
     def fetch():
+        if state["coords"] is None:
+            state["coords"] = trains.get_station_coords()
+        coords = state["coords"]
+
         now = time.monotonic()
         if now >= state["next_pollen"]:
             try:

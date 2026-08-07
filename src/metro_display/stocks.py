@@ -20,7 +20,6 @@ _HEADERS = {
 def get_indices():
     """Return [{label, pct_change}, ...], one entry per index that
     fetched successfully. Raises if every index fails."""
-    print("getting stocks")
     results = []
     for index in INDICES:
         try:

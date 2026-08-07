@@ -13,6 +13,16 @@ class SourceState:
     `set` records a successful fetch and clears the error flag. `set_error`
     flags a failure while preserving the last good value, so the render loop
     keeps drawing stale data rather than blanking the panel.
+
+    Invariant: `get()` returns the stored value BY REFERENCE, not a copy.
+    This is safe only because every producer publishes a freshly constructed
+    object on each `set()` and no consumer mutates what it got back. Both
+    sides must keep upholding this: a producer must build a NEW object and
+    hand it to `set()` rather than mutating an object it has already
+    published, and a consumer must treat whatever `get()` returns as
+    read-only. Breaking either side (e.g. `state.get()[0].sort()` or an
+    in-place `.append()`) introduces a data race between the fetcher thread
+    and the render loop that no test here would catch.
     """
 
     def __init__(self, default):

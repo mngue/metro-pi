@@ -92,12 +92,13 @@ class MetroDisplay(Base):
                     )
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
-                self._sleep_until_next_frame(now)
 
             except Exception as e:
                 if now - last_error_log >= ERROR_LOG_INTERVAL:
                     last_error_log = now
                     print(f"render loop error: {e}")
+            finally:
+                self._sleep_until_next_frame(now)
 
     def _scroll(self, ticker, now, delta, draw, *content):
         """Draw a strip at the ticker's position and advance it. On a wrap,

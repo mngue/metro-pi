@@ -200,3 +200,81 @@ def test_weather_fetch_survives_pollen_failure_and_keeps_stale_pollen():
                 second = fetch()
     assert first["pollen"] == "MODERATE"
     assert second["pollen"] == "MODERATE"  # stale value preserved
+
+
+def test_weather_factory_coords_failure_does_not_raise_from_factory_body():
+    """The factory body itself must never touch the network: it must return
+    without resolving anything, so PollingFetcher.run() never sees the
+    factory raise and never treats a boot-time coords outage as permanent."""
+    source = next(s for s in SOURCES if s.name == "weather")
+    with patch(
+        "metro_display.trains.get_station_coords",
+        side_effect=RuntimeError("network not up yet"),
+    ):
+        fetch = source.factory()  # must not raise
+    assert callable(fetch)
+
+
+def test_weather_fetch_survives_first_coords_failure_and_retries_on_next_poll():
+    """Reproduces the boot race from F1: the first coords lookup fails
+    (network not up yet), which must surface as an ordinary transient fetch
+    failure — not kill the thread — and a later attempt must succeed and
+    resume normal polling."""
+    source = next(s for s in SOURCES if s.name == "weather")
+    coords_calls = []
+
+    def coords_side_effect():
+        coords_calls.append(1)
+        if len(coords_calls) == 1:
+            raise RuntimeError("network not up yet")
+        return [38.9, -77.0]
+
+    with patch("metro_display.trains.get_station_coords", side_effect=coords_side_effect):
+        with patch("metro_display.weather.get_weather", return_value={"temp": 70}):
+            with patch("metro_display.weather.get_pollen", return_value=None):
+                state = SourceState(None)
+                fetcher = PollingFetcher("weather", state, source.factory, interval=0.01)
+                fetcher.start()
+                for _ in range(200):
+                    if state.get() == ({"temp": 70}, False):
+                        break
+                    threading.Event().wait(0.01)
+                assert fetcher.is_alive()  # first failure did not kill the thread
+                fetcher.stop()
+                fetcher.join(timeout=1.0)
+
+    assert state.get() == ({"temp": 70}, False)
+    assert len(coords_calls) >= 2  # the failed lookup was retried, not fatal
+
+
+def test_flights_factory_survives_first_coords_failure_and_retries_on_next_poll(monkeypatch):
+    """Same boot-race scenario as weather, for the flights fetcher — the
+    other thread F1 identified as permanently killable."""
+    monkeypatch.delenv("FLIGHT_LAT", raising=False)
+    monkeypatch.delenv("FLIGHT_LON", raising=False)
+    source = next(s for s in SOURCES if s.name == "flights")
+    coords_calls = []
+
+    def coords_side_effect():
+        coords_calls.append(1)
+        if len(coords_calls) == 1:
+            raise RuntimeError("network not up yet")
+        return [38.9, -77.0]
+
+    with patch("metro_display.trains.get_station_coords", side_effect=coords_side_effect):
+        with patch(
+            "metro_display.flights.get_nearby", return_value=[{"callsign": "AA1"}]
+        ):
+            state = SourceState([])
+            fetcher = PollingFetcher("flights", state, source.factory, interval=0.01)
+            fetcher.start()
+            for _ in range(200):
+                if state.get() == ([{"callsign": "AA1"}], False):
+                    break
+                threading.Event().wait(0.01)
+            assert fetcher.is_alive()  # first failure did not kill the thread
+            fetcher.stop()
+            fetcher.join(timeout=1.0)
+
+    assert state.get() == ([{"callsign": "AA1"}], False)
+    assert len(coords_calls) >= 2  # the failed lookup was retried, not fatal
