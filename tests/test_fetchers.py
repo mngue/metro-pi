@@ -72,6 +72,22 @@ def test_setup_failure_sets_error_and_stops_the_thread():
     assert state.get() == ([], True)
 
 
+def test_stop_terminates_the_thread_promptly():
+    """.stop() must wake the thread mid-wait, not merely set a flag it
+
+    checks at its next natural wakeup. A long interval (30s) makes this
+    unambiguous: an interruptible wait (Event.wait) exits immediately, a
+    plain sleep-based wait would still be sleeping when the join times out.
+    """
+    state = SourceState([])
+    fetcher = PollingFetcher("trains", state, lambda: (lambda: ["data"]), interval=30)
+    fetcher.start()
+    threading.Event().wait(0.05)  # let one poll land
+    fetcher.stop()
+    fetcher.join(timeout=1.0)
+    assert fetcher.is_alive() is False
+
+
 def test_factory_is_called_once_not_per_poll():
     state = SourceState([])
     setups = []
