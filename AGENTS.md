@@ -61,7 +61,7 @@ The local emulator uses a 64x96 logical canvas (`--led-rows=96 --led-cols=64`) t
 
 ## Environment
 
-Copy `.env.example` to `.env`. Required keys: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`. Optional: `WMATA_STATION_CODE` (default `E02`), `FONTS_DIR`, `STOCKS_KEY` (free Twelve Data key; without it, stocks silently drop out of the info rotation like any other unavailable source).
+Copy `.env.example` to `.env`. Required keys: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`. Optional: `WMATA_STATION_CODE` (default `E02`), `FONTS_DIR`.
 
 `make run` loads `.env` and runs `sudo -E env PYTHONPATH=src python3 -m metro_display` to preserve the environment through privilege escalation and make the `src/` package importable. The systemd service uses `EnvironmentFile=` and `PYTHONPATH` for the same reason.
 

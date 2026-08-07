@@ -1,47 +1,44 @@
 #!/usr/bin/env python
-import os
 import requests
 
-API_URL = "https://api.twelvedata.com/quote"
-STOCKS_KEY = os.environ.get("STOCKS_KEY")
-if not STOCKS_KEY:
-    print("WARNING: STOCKS_KEY not set in environment")
-
+API_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 INDICES = [
-    {"label": "DOW", "symbol": "DJI"},
-    {"label": "S&P", "symbol": "SPX"},
-    {"label": "NASDAQ", "symbol": "IXIC"},
+    {"label": "DOW", "symbol": "%5EDJI"},
+    {"label": "S&P", "symbol": "%5EGSPC"},
+    {"label": "NASDAQ", "symbol": "%5EIXIC"},
 ]
+# Yahoo returns 429 for requests carrying the default python-requests
+# User-Agent; a browser-shaped one gets a normal 200 response.
+_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+    )
+}
 
 
 class Stocks:
     @staticmethod
     def get_indices():
         """Return [{label, price, pct_change}, ...], one entry per index
-        present in the response. None if the request fails entirely or
-        the response has no usable data for any tracked index."""
-        try:
-            print("getting stocks")
-            symbols = ",".join(index["symbol"] for index in INDICES)
-            response = requests.get(
-                API_URL,
-                params={"symbol": symbols, "apikey": STOCKS_KEY},
-                timeout=10,
-            ).json()
-            results = []
-            for index in INDICES:
-                quote = response.get(index["symbol"])
-                if not quote or "close" not in quote or "percent_change" not in quote:
-                    continue
+        that fetched successfully. None if every index fails."""
+        print("getting stocks")
+        results = []
+        for index in INDICES:
+            try:
+                url = API_URL.format(symbol=index["symbol"])
+                response = requests.get(url, timeout=10, headers=_HEADERS).json()
+                meta = response["chart"]["result"][0]["meta"]
+                price = meta["regularMarketPrice"]
+                previous_close = meta.get("previousClose", meta.get("chartPreviousClose"))
+                pct_change = (price - previous_close) / previous_close * 100
                 results.append({
                     "label": index["label"],
-                    "price": float(quote["close"]),
-                    "pct_change": float(quote["percent_change"]),
+                    "price": price,
+                    "pct_change": pct_change,
                 })
-            if not results:
-                print(f"Stocks: no usable quotes in response: {response}")
-                return None
-            return results
-        except Exception as e:
-            print(f"Stocks: fetch error: {e}")
+            except Exception as e:
+                print(f"Stocks: {index['label']} fetch error: {e}")
+        if not results:
             return None
+        return results
