@@ -217,7 +217,7 @@ class MetroDisplay(Base):
                     else:
                         news_x_pos = 0.0
                     if news_error:
-                        self._draw_error_dot(0, 34)
+                        self._draw_error_dot(0, 24)
                     if int(news_x_pos) + news_len < 0 and news_len > self.canvas.width:
                         news_x_pos = 0.0
                         news_loop_0 = now
@@ -308,11 +308,11 @@ class MetroDisplay(Base):
                                 graphics.DrawText(self.canvas, body_font, 0, 30, orange, info_text)
 
                         if stocks_error:
-                            self._draw_error_dot(10, 34)
+                            self._draw_error_dot(10, 24)
                         if sports_error:
-                            self._draw_error_dot(13, 34)
+                            self._draw_error_dot(13, 24)
                         if golf_error:
-                            self._draw_error_dot(16, 34)
+                            self._draw_error_dot(16, 24)
 
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
