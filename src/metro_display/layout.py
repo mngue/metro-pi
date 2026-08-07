@@ -46,3 +46,11 @@ SCROLL_PX_SEC = 30           # 1px per frame at TARGET_FPS
 TARGET_FPS = SCROLL_PX_SEC
 TICKER_HOLD = 2.0            # seconds a strip sits at the origin
 DIM_CHECK_INTERVAL = 120.0
+
+# Trains poll every 10s (see SOURCES in fetchers.py). A stale arrival time
+# is actively misleading -- someone reads "3 min", walks to the platform,
+# and the train left long ago -- so once the error flag has been set for
+# longer than this, the render loop hides the train rows instead of
+# drawing a number that may be many minutes old. Threshold is a few poll
+# intervals so a single transient WMATA hiccup doesn't blank the panel.
+TRAINS_STALE_THRESHOLD = 60.0

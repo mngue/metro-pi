@@ -5,6 +5,7 @@ where data comes from. The registry that names the sources lives in
 fetchers.py.
 """
 import threading
+import time
 
 
 class SourceState:
@@ -29,6 +30,7 @@ class SourceState:
         self._lock = threading.Lock()
         self._value = default
         self._error = False
+        self._last_success = None  # time.monotonic() of the last set(); None if never
 
     def get(self):
         """Returns (value, error_bool) in a single lock acquisition."""
@@ -39,10 +41,41 @@ class SourceState:
         with self._lock:
             self._value = value
             self._error = False
+            self._last_success = time.monotonic()
 
     def set_error(self):
         with self._lock:
             self._error = True
+
+    def get_with_staleness(self, max_age, now=None):
+        """Returns (value, stale_bool) in a single lock acquisition.
+
+        `stale` is True only when the error flag is set AND either no fetch
+        has ever succeeded, or more than `max_age` seconds (per
+        time.monotonic()) have elapsed since the last one. A single
+        transient failure right after a good fetch is NOT stale — this is
+        what stops one dropped poll from blanking a panel.
+
+        Value and staleness are computed together under one lock
+        acquisition so a caller can never read a value from one moment and
+        a staleness verdict computed from a different one (e.g. a set()
+        landing on another thread between two separate calls).
+
+        `now` defaults to time.monotonic() and exists so tests can inject a
+        fixed reading instead of sleeping for `max_age` seconds. Always
+        time.monotonic(), never time.time() — the Pi has no RTC and NTP can
+        step the wall clock at boot.
+        """
+        if now is None:
+            now = time.monotonic()
+        with self._lock:
+            if not self._error:
+                stale = False
+            elif self._last_success is None:
+                stale = True
+            else:
+                stale = (now - self._last_success) > max_age
+            return self._value, stale
 
 
 class DataStore:

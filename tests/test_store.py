@@ -1,5 +1,7 @@
 # tests/test_store.py
 import threading
+import time
+
 from metro_display.store import DataStore, SourceState
 
 
@@ -81,3 +83,60 @@ def test_data_store_getitem_returns_same_state_as_attribute():
 def test_data_store_names_lists_registered_sources():
     store = DataStore({"trains": [], "weather": None})
     assert set(store.names()) == {"trains", "weather"}
+
+
+# -- get_with_staleness --------------------------------------------------
+# All timing is driven by an injected `now` relative to the real
+# `_last_success` timestamp `set()` records, never by sleeping.
+
+def test_fresh_success_is_not_stale():
+    state = SourceState([])
+    state.set([1, 2])
+    # Even asked about "now" far in the future, a fetch with no error
+    # flag is never stale.
+    value, stale = state.get_with_staleness(60, now=state._last_success + 1000)
+    assert value == [1, 2]
+    assert stale is False
+
+
+def test_error_with_recent_success_is_not_yet_stale():
+    """One transient failure right after a good fetch must not flap the
+    panel to hidden."""
+    state = SourceState([])
+    state.set([1, 2])
+    state.set_error()
+    value, stale = state.get_with_staleness(60, now=state._last_success + 5)
+    assert value == [1, 2]
+    assert stale is False
+
+
+def test_error_with_old_success_is_stale():
+    state = SourceState([])
+    state.set([1, 2])
+    state.set_error()
+    value, stale = state.get_with_staleness(60, now=state._last_success + 61)
+    assert value == [1, 2]
+    assert stale is True
+
+
+def test_recovery_after_stale_clears_it():
+    state = SourceState([])
+    state.set([1, 2])
+    state.set_error()
+    _, stale = state.get_with_staleness(60, now=state._last_success + 61)
+    assert stale is True
+
+    state.set([3, 4])
+    value, stale = state.get_with_staleness(60, now=state._last_success + 1000)
+    assert value == [3, 4]
+    assert stale is False
+
+
+def test_error_with_no_prior_success_is_stale():
+    """Boot-time edge case: the very first poll fails before any set()
+    has ever landed, so there is no last-good timestamp to measure from."""
+    state = SourceState([])
+    state.set_error()
+    value, stale = state.get_with_staleness(60, now=time.monotonic())
+    assert value == []
+    assert stale is True

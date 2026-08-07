@@ -67,14 +67,20 @@ class MetroDisplay(Base):
                 self.canvas.Clear()
                 panels.draw_time(self.canvas)
 
-                trains, _ = store.trains.get()
+                trains, trains_stale = store.trains.get_with_staleness(
+                    layout.TRAINS_STALE_THRESHOLD, now
+                )
                 weather, _ = store.weather.get()
                 news, _ = store.news.get()
                 flights, _ = store.flights.get()
 
                 if weather is not None:
                     panels.draw_weather(self.canvas, weather)
-                if trains:
+                if trains and not trains_stale:
+                    # Headers are drawn only alongside rows: an empty header
+                    # row with no arrival times below it reads as broken,
+                    # not informative, so both disappear together -- same
+                    # as the ordinary "no trains predicted" case.
                     panels.draw_headers(self.canvas)
                     panels.draw_trains(self.canvas, trains)
 
