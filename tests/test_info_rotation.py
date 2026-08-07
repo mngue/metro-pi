@@ -21,82 +21,113 @@ def test_format_stocks_text_empty_list_is_empty_string():
     assert format_stocks_text([]) == ""
 
 
-def test_format_sports_text_formats_live_and_upcoming_entries():
+def test_format_sports_text_formats_live_entries():
     teams = [
         {"code": "COM", "status": "live", "opponent": "DAL", "score": "24-17", "period": "Q4", "clock": "2:15"},
-        {"code": "MD-MBB", "status": "upcoming", "opponent": "DUKE", "when": "SUN 01:00PM"},
+        {"code": "WIZ", "status": "live", "opponent": "BOS", "score": "88-90", "period": "Q3", "clock": "5:40"},
     ]
-    assert format_sports_text(teams) == "COM 24-17 Q4 2:15   MD-MBB vs DUKE SUN 01:00PM"
+    assert format_sports_text(teams) == "COM 24-17 Q4 2:15   WIZ 88-90 Q3 5:40"
 
 
-def test_format_golf_text_joins_position_name_score():
-    leaders = [
-        {"position": 1, "name": "Scheffler", "score": "-18"},
-        {"position": 2, "name": "McIlroy", "score": "-15"},
-    ]
-    assert format_golf_text(leaders) == "1.Scheffler -18  2.McIlroy -15"
+def test_format_sports_text_empty_list_is_empty_string():
+    assert format_sports_text([]) == ""
+
+
+def test_format_golf_text_prefixes_shortened_tournament_name():
+    golf = {
+        "tournament": "WC",
+        "leaders": [
+            {"position": 1, "name": "Scheffler", "score": "-18"},
+            {"position": 2, "name": "McIlroy", "score": "-15"},
+        ],
+    }
+    assert format_golf_text(golf) == "WC: 1.Scheffler -18  2.McIlroy -15"
+
+
+def test_format_golf_text_empty_dict_is_empty_string():
+    assert format_golf_text({}) == ""
 
 
 # --- InfoRotation ---
 
 class _FakeRng:
-    """Deterministic stand-in for random.Random, queue-driven."""
+    """Deterministic stand-in for random.Random."""
 
-    def __init__(self, choices, durations):
-        self._choices = list(choices)
-        self._durations = list(durations)
-        self.seqs_seen = []
+    def __init__(self, randoms=None, durations=None):
+        self._randoms = list(randoms) if randoms is not None else []
+        self._durations = list(durations) if durations is not None else []
         self.uniform_args = []
 
-    def choice(self, seq):
-        self.seqs_seen.append(list(seq))
-        return self._choices.pop(0)
+    def random(self):
+        return self._randoms.pop(0)
 
     def uniform(self, a, b):
         self.uniform_args.append((a, b))
-        return self._durations.pop(0)
+        return self._durations.pop(0) if self._durations else 30.0
+
+
+def test_round_robins_through_available_content_types_in_order():
+    # random() always >= cat_probability, so cat is never picked
+    rng = _FakeRng(randoms=[0.5] * 6, durations=[10.0] * 6)
+    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+    available = ["cat", "stocks", "sports", "golf"]
+
+    picks = []
+    now = 0.0
+    for _ in range(4):
+        picks.append(rotation.current(now, available))
+        now += 10.0
+
+    assert picks == ["stocks", "sports", "golf", "stocks"]
 
 
 def test_holds_selection_until_duration_elapses():
-    rng = _FakeRng(choices=["stocks", "cat"], durations=[10.0, 20.0])
-    rotation = InfoRotation(rng=rng, min_duration=5.0, max_duration=15.0)
+    rng = _FakeRng(randoms=[0.5, 0.5], durations=[10.0, 10.0])
+    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+    available = ["cat", "stocks", "sports"]
 
-    assert rotation.current(now=0.0, available_types=["cat", "stocks"]) == "stocks"
-    assert rotation.current(now=5.0, available_types=["cat", "stocks"]) == "stocks"
-    assert rotation.current(now=10.0, available_types=["cat", "stocks"]) == "cat"
-
-
-def test_next_pick_excludes_the_current_type():
-    rng = _FakeRng(choices=["stocks", "cat"], durations=[10.0, 20.0])
-    rotation = InfoRotation(rng=rng)
-
-    rotation.current(now=0.0, available_types=["cat", "stocks", "sports"])
-    rotation.current(now=10.0, available_types=["cat", "stocks", "sports"])
-
-    assert "stocks" not in rng.seqs_seen[1]
+    assert rotation.current(now=0.0, available_types=available) == "stocks"
+    assert rotation.current(now=5.0, available_types=available) == "stocks"
+    assert rotation.current(now=10.0, available_types=available) == "sports"
 
 
-def test_falls_back_to_repeating_when_only_one_type_available():
-    rng = _FakeRng(choices=["cat", "cat"], durations=[1.0, 1.0])
+def test_cat_is_picked_when_random_draw_is_below_cat_probability():
+    rng = _FakeRng(randoms=[0.05], durations=[30.0])
+    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+
+    assert rotation.current(now=0.0, available_types=["cat", "stocks", "sports"]) == "cat"
+
+
+def test_cat_probability_is_not_consulted_when_cat_unavailable():
+    # if random() were consulted it would return a value below cat_probability;
+    # since cat isn't in available_types, it must not be picked regardless.
+    rng = _FakeRng(randoms=[0.05], durations=[30.0])
+    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+
+    assert rotation.current(now=0.0, available_types=["stocks", "sports"]) == "stocks"
+
+
+def test_falls_back_to_cat_when_no_content_available():
+    rng = _FakeRng(durations=[30.0])
     rotation = InfoRotation(rng=rng)
 
     assert rotation.current(now=0.0, available_types=["cat"]) == "cat"
-    assert rotation.current(now=1.0, available_types=["cat"]) == "cat"
-    assert rng.seqs_seen[1] == ["cat"]
 
 
-def test_unavailable_current_type_forces_immediate_repick():
-    rng = _FakeRng(choices=["golf", "cat"], durations=[30.0, 30.0])
-    rotation = InfoRotation(rng=rng)
+def test_round_robin_skips_unavailable_type_and_resumes_from_last_position():
+    rng = _FakeRng(randoms=[0.5, 0.5, 0.5], durations=[10.0, 10.0, 10.0])
+    rotation = InfoRotation(rng=rng, cat_probability=0.1)
 
-    assert rotation.current(now=0.0, available_types=["cat", "golf"]) == "golf"
-    # golf drops out well before its 30s hold would have expired
-    assert rotation.current(now=1.0, available_types=["cat", "stocks"]) == "cat"
+    assert rotation.current(now=0.0, available_types=["cat", "stocks", "sports", "golf"]) == "stocks"
+    # sports drops out; round robin should skip straight to golf, not repeat stocks
+    assert rotation.current(now=10.0, available_types=["cat", "stocks", "golf"]) == "golf"
+    # sports comes back; round robin resumes after golf, wrapping to stocks
+    assert rotation.current(now=20.0, available_types=["cat", "stocks", "sports", "golf"]) == "stocks"
 
 
 def test_duration_is_drawn_from_the_configured_range():
-    rng = _FakeRng(choices=["stocks"], durations=[7.5])
-    rotation = InfoRotation(rng=rng, min_duration=5.0, max_duration=15.0)
+    rng = _FakeRng(randoms=[0.5], durations=[7.5])
+    rotation = InfoRotation(rng=rng, min_duration=5.0, max_duration=15.0, cat_probability=0.1)
 
     rotation.current(now=0.0, available_types=["cat", "stocks"])
 

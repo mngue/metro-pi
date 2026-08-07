@@ -45,7 +45,7 @@ class DataStore:
         self._sports_error = False
 
         self._golf_lock = threading.Lock()
-        self._golf = []
+        self._golf = {}
         self._golf_error = False
 
     # --- Trains ---
@@ -147,7 +147,8 @@ class DataStore:
     # --- Golf ---
 
     def get_golf(self):
-        """Returns (golf_list, error_bool)."""
+        """Returns (golf_dict, error_bool). golf_dict is {} when there's no
+        active tournament, else {"tournament": str, "leaders": list}."""
         with self._golf_lock:
             return self._golf, self._golf_error
 

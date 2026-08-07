@@ -1,8 +1,6 @@
 #!/usr/bin/env python
-import datetime
 import requests
 
-LOOKAHEAD_DAYS = 7
 SCHEDULE_URL = "https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/teams/{team_id}/schedule"
 
 TEAMS = [
@@ -17,16 +15,15 @@ TEAMS = [
 
 class Sports:
     @staticmethod
-    def get_active_teams(now=None):
+    def get_active_teams():
         """Return a list of {code, status, opponent, ...} dicts, one per
-        team with a live game or a game within LOOKAHEAD_DAYS. Teams with
-        neither (off-season, no near-term game) are omitted. A single
-        team's request failing just omits that team."""
-        now = now or datetime.datetime.now(datetime.timezone.utc)
+        team currently playing a live game. Teams with no live game
+        (off-season, not yet started, already finished) are omitted. A
+        single team's request failing just omits that team."""
         active = []
         for team in TEAMS:
             try:
-                entry = _team_status(team, now)
+                entry = _team_status(team)
                 if entry is not None:
                     active.append(entry)
             except Exception as e:
@@ -34,7 +31,7 @@ class Sports:
         return active
 
 
-def _team_status(team, now):
+def _team_status(team):
     url = SCHEDULE_URL.format(sport=team["sport"], league=team["league"], team_id=team["team_id"])
     response = requests.get(url, timeout=10).json()
     our_id = response.get("team", {}).get("id")
@@ -44,15 +41,6 @@ def _team_status(team, now):
         competition = event["competitions"][0]
         if competition["status"]["type"]["state"] == "in":
             return _live_entry(team, competition, our_id)
-
-    for event in events:
-        competition = event["competitions"][0]
-        if competition["status"]["type"]["state"] != "pre":
-            continue
-        event_date = _parse_espn_date(event["date"])
-        if now <= event_date <= now + datetime.timedelta(days=LOOKAHEAD_DAYS):
-            return _upcoming_entry(team, competition, our_id, event_date)
-        return None  # events are chronological; the nearest "pre" game is too far out
 
     return None
 
@@ -79,19 +67,3 @@ def _live_entry(team, competition, our_id):
         "clock": status["displayClock"],
     }
 
-
-def _upcoming_entry(team, competition, our_id, event_date):
-    _us, opponent = _competitors(competition, our_id)
-    return {
-        "code": team["code"],
-        "status": "upcoming",
-        "opponent": opponent["team"]["abbreviation"],
-        "when": event_date.astimezone().strftime("%a %I:%M%p").upper(),
-    }
-
-
-def _parse_espn_date(date_str):
-    """ESPN dates are UTC, either '...T20:25Z' or '...T20:25:00Z'."""
-    body = date_str.rstrip("Z")
-    fmt = "%Y-%m-%dT%H:%M:%S" if body.count(":") == 2 else "%Y-%m-%dT%H:%M"
-    return datetime.datetime.strptime(body, fmt).replace(tzinfo=datetime.timezone.utc)

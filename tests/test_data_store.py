@@ -603,16 +603,16 @@ def test_sports_fetcher_clears_error_on_recovery():
 
 # --- Golf ---
 
-def test_get_golf_default_is_empty_list():
+def test_get_golf_default_is_empty_dict():
     ds = DataStore()
     data, error = ds.get_golf()
-    assert data == []
+    assert data == {}
     assert error == False
 
 
 def test_set_golf_stores_data_and_clears_error():
     ds = DataStore()
-    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    golf = {'tournament': 'WC', 'leaders': [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]}
     ds.set_golf_error()
     ds.set_golf(golf)
     data, error = ds.get_golf()
@@ -622,7 +622,7 @@ def test_set_golf_stores_data_and_clears_error():
 
 def test_set_golf_error_preserves_stale_data():
     ds = DataStore()
-    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    golf = {'tournament': 'WC', 'leaders': [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]}
     ds.set_golf(golf)
     ds.set_golf_error()
     data, error = ds.get_golf()
@@ -632,7 +632,7 @@ def test_set_golf_error_preserves_stale_data():
 
 def test_golf_fetcher_stores_result_on_success():
     ds = DataStore()
-    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    golf = {'tournament': 'WC', 'leaders': [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]}
 
     with patch('metro_display.data_store.Golf.get_leaderboard', return_value=golf):
         fetcher = GolfFetcher(ds, interval=0.05)
@@ -662,7 +662,7 @@ def test_golf_fetcher_sets_error_on_exception():
 
 def test_golf_fetcher_clears_error_on_recovery():
     ds = DataStore()
-    golf = [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]
+    golf = {'tournament': 'WC', 'leaders': [{'position': 1, 'name': 'Scheffler', 'score': '-18'}]}
 
     side_effects = [Exception("timeout"), golf]
     with patch('metro_display.data_store.Golf.get_leaderboard', side_effect=side_effects):
