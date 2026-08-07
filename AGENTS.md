@@ -15,7 +15,7 @@ make install-pi
 make test
 
 # Run a single test
-venv/bin/pytest tests/test_data_store.py::test_trains_fetcher_clears_error_on_recovery -v
+venv/bin/pytest tests/test_store.py::test_set_error_preserves_stale_value -v
 
 # Run locally with RGBMatrixEmulator
 make run-local
@@ -35,21 +35,72 @@ make service-uninstall
 
 ## Architecture
 
-**The key constraint:** `rgbmatrix` is a Pi-only C++ extension unavailable on Mac. All data modules (`metro_display/trains.py`, `metro_display/weather.py`, `metro_display/news.py`) are deliberately decoupled from it; they return plain Python dicts/lists. Display code imports matrix APIs through `metro_display/matrix_backend.py`, which selects real Pi hardware by default and `RGBMatrixEmulator` when `METRO_DISPLAY_EMULATOR=1`.
+**The key constraint:** `rgbmatrix` is a Pi-only C++ extension unavailable on Mac. Data modules never import it; they return plain Python dicts/lists. Display code reaches matrix APIs only through `metro_display/matrix_backend.py`, which selects real Pi hardware by default and `RGBMatrixEmulator` when `METRO_DISPLAY_EMULATOR=1`.
 
-**Two-layer design:**
-- **Data layer** (`metro_display/trains.py`, `metro_display/weather.py`, `metro_display/news.py`) - pure HTTP fetching, no display concerns. Return plain Python data; failures are represented as empty list/string or `None` depending on the source.
-- **Display layer** (`metro_display/app.py`) - owns color definitions, font loading, rendering, and display layout. Reads from `DataStore` each frame.
+**Layers:**
 
-**Matrix backend:** `metro_display/base.py` imports `RGBMatrix` and `RGBMatrixOptions` from `metro_display/matrix_backend.py`; `metro_display/app.py` imports `graphics` from the same backend. Keep all direct `rgbmatrix` or `RGBMatrixEmulator` imports out of data modules so tests keep running on Mac.
+| Layer | Modules | Responsibility |
+|---|---|---|
+| Data | `trains.py` `weather.py` `news.py` `flights.py` `stocks.py` `sports.py` `golf.py` | Pure HTTP fetching. Plain dicts/lists out. No display concerns, and no source module imports another. |
+| State | `store.py` | `SourceState` (value + error flag, one lock) and `DataStore` (one `SourceState` per source, reachable by name). Imports no source module. |
+| Wiring | `fetchers.py` | `PollingFetcher`, the `SOURCES` registry, `build_store()`, `start_all()`. This is the data layer's composition root — the only place cross-source dependencies (e.g. weather and flights both wanting the WMATA station's coordinates) are allowed to live. |
+| Display | `app.py` `panels.py` `theme.py` `layout.py` `ticker.py` | Frame loop, drawing, colors/fonts, geometry, scroll state. |
+| Pure logic | `info_rotation.py` `flight_ticker.py` `no_alert_animation.py` | Formatting and geometry with no I/O and no matrix imports — easy to unit test on Mac. |
 
-**Threading model:** Three daemon threads (`TrainsFetcher`, `WeatherFetcher`, `NewsFetcher` in `metro_display/data_store.py`) fetch data on independent intervals (10s / 120s / 18000s) and write to a shared `DataStore`. The render loop in `metro_display/app.py` reads from `DataStore` ~30fps without blocking on network. Each data source has its own `threading.Lock`; `get_*()` returns `(data, error_bool)` in one atomic operation.
+**Threading model:** One `PollingFetcher` daemon thread per registered source (seven total; see `SOURCES` in `fetchers.py`), each polling on its own interval and writing into its own `SourceState`. The render loop in `app.py` reads from the shared `DataStore` at `TARGET_FPS` without blocking on network. `SourceState.get()` returns `(value, error_bool)` in one lock acquisition.
 
-**Error visibility:** When a fetcher fails, `set_*_error()` sets the error flag but preserves stale data, and the fetcher logs the failure via `print()`. The render loop does not display fetch errors on the panel — it reads only the data half of `get_*()`'s `(data, error_bool)` tuple and keeps rendering the last good data. Check the process/service logs to see fetch failures.
+**The seven sources** (name, poll interval, return shape, what empty means — read from `SOURCES` in `fetchers.py`, not from memory, since intervals change):
 
-**`metro_display/base.py`** - thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` extends it; `python -m metro_display` is the entry point.
+| Source | Interval | Returns | Empty/default means |
+|---|---|---|---|
+| `trains` | 10s | `[{line, destination, arrival}]` | No trains predicted right now |
+| `weather` | 120s | `{temp, humidity, weather, alert, high, low, pollen?}` | Store default is `None` until the first successful fetch; `pollen` is present only once a pollen fetch has succeeded |
+| `news` | 5h (18000s) | headline string, `". "`-joined | Store default is `""` |
+| `flights` | 30s | `[{callsign, airline, altitude, direction, distance_mi}]` | No aircraft overhead |
+| `stocks` | 300s | `[{label, pct_change}]` | The fetcher itself raises if every index fails, so an empty list is never returned normally — a partial result (one or two indices down) is a shorter, non-empty list |
+| `sports` | 60s | `[{code, status, opponent, score, period, clock}]` | No tracked team currently has a live game |
+| `golf` | 120s | `{tournament, leaders}` or `{}` | No PGA tournament this week |
 
-**Font loading** uses `FONTS_DIR` env var, defaulting to the bundled `fonts/` directory. Override in `.env` if fonts live elsewhere.
+Pollen (`weather.get_pollen`) rides the weather `PollingFetcher` on its own much slower cadence (`POLLEN_INTERVAL`, 6h) rather than getting its own thread, since it barely moves; see `_weather_factory` in `fetchers.py`. A pollen refresh failure keeps the last known value rather than dropping the field or erroring the whole weather fetch.
+
+**Failure semantics** (the part most worth internalizing):
+
+Source functions **raise** on a genuine fetch or parse failure. `PollingFetcher.run()` catches the exception, prints it, and calls `state.set_error()`, which sets the error flag while **preserving the last good value** — the render loop keeps showing stale data instead of blanking the panel. The next successful poll calls `state.set()`, which clears the flag.
+
+**Empty is not failure.** No live games (`sports`), no tournament this week (`golf`), no aircraft overhead (`flights`), no trains predicted (`trains`) are all legitimate results returned normally, with no error flag set. Only a genuinely broken fetch (bad response shape, network error, HTTP failure) raises. This distinction is what makes the error flag meaningful — it was previously *not* upheld: trains/sports/golf failures used to get recorded as ordinary empty results, which is the bug this refactor fixed.
+
+A factory that raises during setup (e.g. `_flights_factory` can't resolve any coordinates) is a **permanent** failure: `PollingFetcher.run()` sets the error flag once and the thread returns without ever entering its poll loop — no retries.
+
+The render loop never draws error state on the panel. It reads only the value half of `get()` and keeps rendering the last good data. Check process/service logs (`print()` output) to see fetch failures.
+
+**Adding a data source** — one registry line. `Source` is a plain positional `namedtuple("Source", "name default factory interval")`:
+
+```python
+# 1. Write src/metro_display/mysource.py with a function that raises on failure.
+# 2. Add one line to SOURCES in fetchers.py (positional args: name, default, factory, interval):
+Source("mysource", [], _simple(mysource.get_data), 60),
+# 3. Read it in the render loop: store.mysource.get()
+```
+
+`_simple(fetch)` adapts a zero-arg fetch function to the factory protocol (`factory()` is called once on the polling thread and must return the actual per-poll callable). Sources that need one-time setup — resolved coordinates, that kind of thing — write their own factory instead, like `_flights_factory` and `_weather_factory`.
+
+**The `Ticker` contract** (`ticker.py`): every scrolling strip holds at the origin for `TICKER_HOLD` seconds so the start is readable, then scrolls left at the frame's pixel delta, then wraps once the content has fully cleared the left edge. Content narrower than the canvas never scrolls. `advance()` returns `True` on the exact frame it wraps, so the caller (`app.py`'s `_scroll`) redraws at the origin *in that same frame* — no blank frame is ever shown mid-wrap.
+
+**Panel layout** — the physical display is three 64x32 panels stacked vertically via a V-mapper, addressed by software as one 64x96 canvas. `layout.py`'s module docstring carries the authoritative row map; keep it and this section in sync if either changes:
+
+```
+0-15    clock/date (left) and temp/humidity (right)
+22      weather conditions ticker
+23-32   alert ticker / rotating info slot / cat animation
+39      news ticker
+48      train column headers
+49-88   up to five train rows
+88-94   flight ticker
+```
+
+**`metro_display/base.py`** - thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` (in `app.py`) extends it; `python -m metro_display` is the entry point.
+
+**Font loading** uses `FONTS_DIR` env var, defaulting to the bundled `fonts/` directory. Override in `.env` if fonts live elsewhere. `theme.fonts()` loads lazily on first call so importing `theme` doesn't hit the filesystem.
 
 ## Local Emulator
 
@@ -61,7 +112,18 @@ The local emulator uses a 64x96 logical canvas (`--led-rows=96 --led-cols=64`) t
 
 ## Environment
 
-Copy `.env.example` to `.env`. Required keys: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`. Optional: `WMATA_STATION_CODE` (default `E02`), `FONTS_DIR`.
+Copy `.env.example` to `.env`. Env vars are read at call time (`os.environ.get(...)` inside each function, not at import time), so `load_dotenv()` ordering relative to other imports is not load-bearing — it only has to run before the first fetch, which `app.py` already guarantees by calling it before importing anything that fetches.
+
+Required: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`.
+
+Optional:
+- `WMATA_STATION_CODE` — default `E02`.
+- `POLLEN_KEY` — Google Pollen API key. If unset, `weather.get_pollen` still gets called and will fail/raise on every attempt inside `_weather_factory`'s try/except, so pollen is simply omitted from the weather ticker forever; the rest of weather is unaffected.
+- `FONTS_DIR` — defaults to the bundled `fonts/` directory.
+- `NO_ALERT_ANIMATION` — `cat` (default), `sleeping-cat`, `weather`, or `off`.
+- `FLIGHT_LAT`, `FLIGHT_LON` — override the flight-search center; both must be set together or they're ignored. Defaults to the WMATA station's coordinates.
+- `FLIGHT_RADIUS_NM` — search radius in nautical miles, default `10`.
+- `METRO_DISPLAY_EMULATOR` — set to `1` to load `RGBMatrixEmulator` instead of Pi hardware. `make run-local` sets this for you; `tests/conftest.py` sets it before any test module imports, since `theme.py` calls `graphics.Color(...)` at module scope and would crash importing the real `rgbmatrix` on Mac otherwise. Don't delete that line in `conftest.py` — the failure mode if you do is an import-time crash on the first test that touches `theme`, `panels`, or `app`, not an obviously-related error.
 
 `make run` loads `.env` and runs `sudo -E env PYTHONPATH=src python3 -m metro_display` to preserve the environment through privilege escalation and make the `src/` package importable. The systemd service uses `EnvironmentFile=` and `PYTHONPATH` for the same reason.
 
