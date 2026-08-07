@@ -1,4 +1,5 @@
 # tests/test_sports.py
+import pytest
 from unittest.mock import patch, MagicMock
 from metro_display.sports import get_active_teams, TEAMS
 
@@ -151,6 +152,21 @@ def test_get_active_teams_skips_team_whose_request_fails():
         Exception("timeout"),
         _idle_response(), _idle_response(), _idle_response(), _idle_response(), _idle_response(),
     ]
+    with patch("metro_display.sports.requests.get", side_effect=responses):
+        result = get_active_teams()
+
+    assert result == []
+
+
+def test_get_active_teams_raises_when_every_team_fails():
+    responses = [Exception("timeout") for _ in TEAMS]
+    with patch("metro_display.sports.requests.get", side_effect=responses):
+        with pytest.raises(RuntimeError, match="all teams failed to fetch"):
+            get_active_teams()
+
+
+def test_get_active_teams_returns_empty_when_all_teams_succeed_with_no_live_game():
+    responses = [_idle_response() for _ in TEAMS]
     with patch("metro_display.sports.requests.get", side_effect=responses):
         result = get_active_teams()
 
