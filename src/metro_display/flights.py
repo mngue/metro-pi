@@ -34,44 +34,39 @@ def format_altitude(alt_baro):
     return str(int(alt_baro))
 
 
-class Flights:
-    @staticmethod
-    def get_nearby(coords, radius_nm):
-        """Return nearest-first list of nearby aircraft dicts, [] on failure.
+def get_nearby(coords, radius_nm):
+    """Return nearest-first list of nearby aircraft dicts. Raises on failure.
 
-        coords is [lat, lon]. Each dict: callsign, airline, altitude,
-        direction, distance_mi.
-        """
-        try:
-            home_lat, home_lon = coords[0], coords[1]
-            url = API_URL.format(lat=home_lat, lon=home_lon, dist=radius_nm)
-            response = requests.get(url, timeout=10).json()
-            flights = []
-            # adsb.fi v2 returns the array under "aircraft"; "ac" is a legacy fallback.
-            for ac in response.get("aircraft", response.get("ac", [])):
-                callsign = (ac.get("flight") or "").strip() or ac.get("hex", "")
-                prefix = callsign[:3]
-                airline = prefix if len(prefix) == 3 and prefix.isalpha() else None
-                # Show only identifiable carriers; private/GA aircraft (no ICAO
-                # airline code, incl. privacy-blocked LADD/PIA jets) are skipped.
-                if airline is None:
-                    continue
-                lat, lon = ac.get("lat"), ac.get("lon")
-                if lat is None or lon is None:
-                    continue
-                alt_baro = ac.get("alt_baro")
-                # Skip aircraft on the ground; the ticker is for planes in flight.
-                if isinstance(alt_baro, str) and alt_baro.lower() == "ground":
-                    continue
-                flights.append({
-                    "callsign": callsign,
-                    "airline": airline,
-                    "altitude": format_altitude(alt_baro),
-                    "direction": compass_direction(ac.get("track")),
-                    "distance_mi": haversine_miles(home_lat, home_lon, lat, lon),
-                })
-            flights.sort(key=lambda f: f["distance_mi"])
-            return flights[:MAX_AIRCRAFT]
-        except Exception as e:
-            print(e)
-            return []
+    coords is [lat, lon]. Each dict: callsign, airline, altitude,
+    direction, distance_mi. An empty list means no aircraft overhead,
+    which is not a failure.
+    """
+    home_lat, home_lon = coords[0], coords[1]
+    url = API_URL.format(lat=home_lat, lon=home_lon, dist=radius_nm)
+    response = requests.get(url, timeout=10).json()
+    flights = []
+    # adsb.fi v2 returns the array under "aircraft"; "ac" is a legacy fallback.
+    for ac in response.get("aircraft", response.get("ac", [])):
+        callsign = (ac.get("flight") or "").strip() or ac.get("hex", "")
+        prefix = callsign[:3]
+        airline = prefix if len(prefix) == 3 and prefix.isalpha() else None
+        # Show only identifiable carriers; private/GA aircraft (no ICAO
+        # airline code, incl. privacy-blocked LADD/PIA jets) are skipped.
+        if airline is None:
+            continue
+        lat, lon = ac.get("lat"), ac.get("lon")
+        if lat is None or lon is None:
+            continue
+        alt_baro = ac.get("alt_baro")
+        # Skip aircraft on the ground; the ticker is for planes in flight.
+        if isinstance(alt_baro, str) and alt_baro.lower() == "ground":
+            continue
+        flights.append({
+            "callsign": callsign,
+            "airline": airline,
+            "altitude": format_altitude(alt_baro),
+            "direction": compass_direction(ac.get("track")),
+            "distance_mi": haversine_miles(home_lat, home_lon, lat, lon),
+        })
+    flights.sort(key=lambda f: f["distance_mi"])
+    return flights[:MAX_AIRCRAFT]

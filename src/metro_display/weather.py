@@ -2,71 +2,63 @@
 import os
 import requests
 
-OPENWEATHER_KEY = os.environ.get("OPENWEATHER_KEY")
-if not OPENWEATHER_KEY:
-    print("WARNING: OPENWEATHER_KEY not set in environment")
-POLLEN_KEY = os.environ.get("POLLEN_KEY")
-if not POLLEN_KEY:
-    print("WARNING: POLLEN_KEY not set in environment")
+WEATHER_URL = "https://api.openweathermap.org/data/3.0/onecall"
+POLLEN_URL = "https://pollen.googleapis.com/v1/forecast:lookup"
+_TIMEOUT = 10
+_ALERT_CHARS = 200
 
 
-class Weather:
-    def get_weather(self, coords):
-        try:
-            print("getting weather")
-            response = requests.get(
-                "https://api.openweathermap.org/data/3.0/onecall",
-                params={
-                    "lat": coords[0],
-                    "lon": coords[1],
-                    "appid": OPENWEATHER_KEY,
-                    "units": "imperial",
-                    "exclude": "minutely,hourly",
-                },
-            ).json()
-            if len(response["current"]["weather"]) > 0:
-                weather = ". ".join(item["description"] for item in response["current"]["weather"])
-            else:
-                weather = ""
-            if len(response.get("alerts", [])) > 0:
-                alerts = ". ".join(
-                    f"{item['event']}: {item['description'][:200] + (item['description'][200:] and '..')}"
-                    for item in response["alerts"]
-                )
-            else:
-                alerts = ""
-            today = response.get("daily", [{}])[0]
-            result = {
-                "temp": round(response["current"]["temp"]),
-                "humidity": round(response["current"]["humidity"]),
-                "weather": weather,
-                "alert": alerts,
-                "high": round(today.get("temp", {}).get("max", 0)),
-                "low": round(today.get("temp", {}).get("min", 0)),
-            }
-        except Exception as e:
-            print(e)
-            return None
+def get_weather(coords):
+    """Returns {temp, humidity, weather, alert, high, low}. Raises on failure."""
+    response = requests.get(
+        WEATHER_URL,
+        params={
+            "lat": coords[0],
+            "lon": coords[1],
+            "appid": os.environ.get("OPENWEATHER_KEY"),
+            "units": "imperial",
+            "exclude": "minutely,hourly",
+        },
+        timeout=_TIMEOUT,
+    ).json()
 
-        return result
+    conditions = response["current"]["weather"]
+    weather = ". ".join(item["description"] for item in conditions) if conditions else ""
 
-    def get_pollen(self, coords):
-        try:
-            print("getting pollen")
-            pollen_resp = requests.get(
-                "https://pollen.googleapis.com/v1/forecast:lookup",
-                params={
-                    "key": POLLEN_KEY,
-                    "location.latitude": coords[0],
-                    "location.longitude": coords[1],
-                    "days": 1,
-                },
-            ).json()
-        except Exception as e:
-            print(f"pollen fetch error: {e}")
-            return None
+    alerts = response.get("alerts", [])
+    alert = ". ".join(
+        f"{item['event']}: {_truncate(item['description'])}" for item in alerts
+    ) if alerts else ""
 
-        return _parse_google_pollen(pollen_resp)
+    today = response.get("daily", [{}])[0]
+    return {
+        "temp": round(response["current"]["temp"]),
+        "humidity": round(response["current"]["humidity"]),
+        "weather": weather,
+        "alert": alert,
+        "high": round(today.get("temp", {}).get("max", 0)),
+        "low": round(today.get("temp", {}).get("min", 0)),
+    }
+
+
+def get_pollen(coords):
+    """Returns the highest pollen category as an uppercase string, or None
+    when the response carries no index values. Raises on fetch failure."""
+    response = requests.get(
+        POLLEN_URL,
+        params={
+            "key": os.environ.get("POLLEN_KEY"),
+            "location.latitude": coords[0],
+            "location.longitude": coords[1],
+            "days": 1,
+        },
+        timeout=_TIMEOUT,
+    ).json()
+    return _parse_google_pollen(response)
+
+
+def _truncate(description):
+    return description[:_ALERT_CHARS] + (description[_ALERT_CHARS:] and "..")
 
 
 def _parse_google_pollen(response):

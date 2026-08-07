@@ -1,6 +1,7 @@
 # tests/test_weather.py
+import pytest
 from unittest.mock import patch, MagicMock
-from metro_display.weather import Weather
+from metro_display import weather
 
 
 def test_get_pollen_parses_google_category_from_highest_index():
@@ -16,7 +17,7 @@ def test_get_pollen_parses_google_category_from_highest_index():
     }
 
     with patch("metro_display.weather.requests.get", return_value=pollen_mock):
-        assert Weather().get_pollen([38.897, -77.007]) == "VERY LOW"
+        assert weather.get_pollen([38.897, -77.007]) == "VERY LOW"
 
 
 def test_get_pollen_returns_none_when_google_has_no_index_values():
@@ -31,7 +32,7 @@ def test_get_pollen_returns_none_when_google_has_no_index_values():
     }
 
     with patch("metro_display.weather.requests.get", return_value=pollen_mock):
-        assert Weather().get_pollen([38.897, -77.007]) is None
+        assert weather.get_pollen([38.897, -77.007]) is None
 
 
 def test_get_weather_returns_plain_ints_not_color_objects():
@@ -47,7 +48,7 @@ def test_get_weather_returns_plain_ints_not_color_objects():
     owm_mock.json.return_value = owm_response
 
     with patch('metro_display.weather.requests.get', return_value=owm_mock) as mock_get:
-        result = Weather().get_weather([38.897, -77.007])
+        result = weather.get_weather([38.897, -77.007])
 
     mock_get.assert_called_once()
     assert result['temp'] == 72
@@ -77,7 +78,7 @@ def test_get_weather_includes_alert_when_present():
     owm_mock.json.return_value = owm_response
 
     with patch('metro_display.weather.requests.get', return_value=owm_mock):
-        result = Weather().get_weather([38.897, -77.007])
+        result = weather.get_weather([38.897, -77.007])
 
     assert result['alert'] == 'Tornado Warning: Take shelter immediately.'
 
@@ -95,7 +96,7 @@ def test_get_weather_includes_high_low():
     owm_mock.json.return_value = owm_response
 
     with patch('metro_display.weather.requests.get', return_value=owm_mock):
-        result = Weather().get_weather([38.897, -77.007])
+        result = weather.get_weather([38.897, -77.007])
 
     assert result['high'] == 79
     assert result['low'] == 55
@@ -103,10 +104,10 @@ def test_get_weather_includes_high_low():
     assert isinstance(result['low'], int)
 
 
-def test_get_weather_returns_none_on_exception():
-    with patch('metro_display.weather.requests.get', side_effect=Exception("timeout")):
-        result = Weather().get_weather([38.897, -77.007])
-    assert result is None
+def test_get_weather_raises_on_fetch_failure():
+    with patch('metro_display.weather.requests.get', side_effect=Exception("503")):
+        with pytest.raises(Exception, match="503"):
+            weather.get_weather([38.897, -77.007])
 
 
 def test_pollen_uses_max_across_types():
@@ -123,14 +124,12 @@ def test_pollen_uses_max_across_types():
     }
 
     with patch('metro_display.weather.requests.get', return_value=pollen_mock):
-        result = Weather().get_pollen([38.897, -77.007])
+        result = weather.get_pollen([38.897, -77.007])
 
     assert result == 'HIGH'
 
 
-def test_get_pollen_returns_none_when_google_fails():
-    """If the Google Pollen call raises, no exception propagates."""
+def test_get_pollen_raises_on_fetch_failure():
     with patch('metro_display.weather.requests.get', side_effect=Exception("network error")):
-        result = Weather().get_pollen([38.897, -77.007])
-
-    assert result is None
+        with pytest.raises(Exception, match="network error"):
+            weather.get_pollen([38.897, -77.007])

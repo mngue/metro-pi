@@ -13,22 +13,20 @@ TEAMS = [
 ]
 
 
-class Sports:
-    @staticmethod
-    def get_active_teams():
-        """Return a list of {code, status, opponent, ...} dicts, one per
-        team currently playing a live game. Teams with no live game
-        (off-season, not yet started, already finished) are omitted. A
-        single team's request failing just omits that team."""
-        active = []
-        for team in TEAMS:
-            try:
-                entry = _team_status(team)
-                if entry is not None:
-                    active.append(entry)
-            except Exception as e:
-                print(f"Sports: {team['code']} fetch error: {e}")
-        return active
+def get_active_teams():
+    """Return a list of {code, status, opponent, ...} dicts, one per
+    team currently playing a live game. Teams with no live game
+    (off-season, not yet started, already finished) are omitted. A
+    single team's request failing just omits that team."""
+    active = []
+    for team in TEAMS:
+        try:
+            entry = _team_status(team)
+            if entry is not None:
+                active.append(entry)
+        except Exception as e:
+            print(f"Sports: {team['code']} fetch error: {e}")
+    return active
 
 
 def _team_status(team):

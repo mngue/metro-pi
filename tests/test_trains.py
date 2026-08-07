@@ -1,6 +1,7 @@
 # tests/test_trains.py
+import pytest
 from unittest.mock import patch
-from metro_display.trains import Trains
+from metro_display import trains
 
 
 def test_get_predictions_returns_line_code_not_color_object():
@@ -13,7 +14,7 @@ def test_get_predictions_returns_line_code_not_color_object():
     }
     with patch('metro_display.trains.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Trains.get_predictions()
+        result = trains.get_predictions()
 
     assert len(result) == 2  # 'No' line filtered out
     assert result[0] == {'line': 'RD', 'destination': 'Shdy Gr', 'arrival': '3'}
@@ -22,21 +23,34 @@ def test_get_predictions_returns_line_code_not_color_object():
     assert isinstance(result[0]['line'], str)
 
 
-def test_get_predictions_returns_empty_list_on_exception():
+def test_get_predictions_raises_on_fetch_failure():
     with patch('metro_display.trains.requests.get', side_effect=Exception("timeout")):
-        result = Trains.get_predictions()
-    assert result == []
+        with pytest.raises(Exception, match="timeout"):
+            trains.get_predictions()
+
+
+def test_get_predictions_returns_empty_list_when_no_trains():
+    with patch('metro_display.trains.requests.get') as mock_get:
+        mock_get.return_value.json.return_value = {'Trains': []}
+        assert trains.get_predictions() == []
 
 
 def test_get_station_coords_returns_lat_lon():
     mock_response = {'Lat': 38.897, 'Lon': -77.007, 'Name': 'Foggy Bottom'}
     with patch('metro_display.trains.requests.get') as mock_get:
         mock_get.return_value.json.return_value = mock_response
-        result = Trains.get_station_coords()
-    assert result == [38.897, -77.007]
+        assert trains.get_station_coords() == [38.897, -77.007]
 
 
-def test_get_station_coords_returns_empty_list_on_exception():
+def test_get_station_coords_raises_on_fetch_failure():
     with patch('metro_display.trains.requests.get', side_effect=Exception("timeout")):
-        result = Trains.get_station_coords()
-    assert result == []
+        with pytest.raises(Exception, match="timeout"):
+            trains.get_station_coords()
+
+
+def test_station_code_is_read_at_call_time(monkeypatch):
+    monkeypatch.setenv("WMATA_STATION_CODE", "A01")
+    with patch('metro_display.trains.requests.get') as mock_get:
+        mock_get.return_value.json.return_value = {'Trains': []}
+        trains.get_predictions()
+    assert "A01" in mock_get.call_args[0][0]

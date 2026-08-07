@@ -1,6 +1,7 @@
 # tests/test_stocks.py
+import pytest
 from unittest.mock import patch, MagicMock
-from metro_display.stocks import Stocks, INDICES
+from metro_display.stocks import get_indices, INDICES
 
 
 def _index_response(price, previous_close):
@@ -22,7 +23,7 @@ def test_get_indices_returns_pct_change_for_each_index():
     ]
 
     with patch("metro_display.stocks.requests.get", side_effect=responses) as mock_get:
-        result = Stocks.get_indices()
+        result = get_indices()
 
     assert mock_get.call_count == 3
     assert mock_get.call_args.kwargs["headers"]["User-Agent"]
@@ -41,16 +42,15 @@ def test_get_indices_skips_one_that_fails():
     ]
 
     with patch("metro_display.stocks.requests.get", side_effect=responses):
-        result = Stocks.get_indices()
+        result = get_indices()
 
     assert [r["label"] for r in result] == ["DOW", "NASDAQ"]
 
 
-def test_get_indices_returns_none_when_all_fail():
-    with patch("metro_display.stocks.requests.get", side_effect=Exception("down")):
-        result = Stocks.get_indices()
-
-    assert result is None
+def test_get_indices_raises_when_all_fail():
+    with patch('metro_display.stocks.requests.get', side_effect=Exception("429")):
+        with pytest.raises(RuntimeError, match="all indices failed"):
+            get_indices()
 
 
 def test_indices_config_has_three_major_indices():
