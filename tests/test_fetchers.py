@@ -1,5 +1,7 @@
 # tests/test_fetchers.py
 import threading
+from unittest.mock import patch
+
 from metro_display.fetchers import PollingFetcher
 from metro_display.store import SourceState
 
@@ -102,3 +104,99 @@ def test_factory_is_called_once_not_per_poll():
     fetcher.stop()
     fetcher.join(timeout=1.0)
     assert len(setups) == 1
+
+
+from metro_display.fetchers import SOURCES, build_store, start_all
+
+
+def test_registry_covers_all_seven_sources():
+    assert {s.name for s in SOURCES} == {
+        "trains", "weather", "news", "flights", "stocks", "sports", "golf",
+    }
+
+
+def test_registry_intervals_match_source_cadence():
+    intervals = {s.name: s.interval for s in SOURCES}
+    assert intervals["trains"] == 10
+    assert intervals["weather"] == 120
+    assert intervals["news"] == 18000
+    assert intervals["flights"] == 30
+    assert intervals["stocks"] == 300
+    assert intervals["sports"] == 60
+    assert intervals["golf"] == 120
+
+
+def test_build_store_creates_a_state_per_source_with_its_default():
+    store = build_store()
+    assert store.trains.get() == ([], False)
+    assert store.weather.get() == (None, False)
+    assert store.news.get() == ("", False)
+    assert store.flights.get() == ([], False)
+    assert store.stocks.get() == ([], False)
+    assert store.sports.get() == ([], False)
+    assert store.golf.get() == ({}, False)
+
+
+def test_start_all_returns_one_running_fetcher_per_source():
+    store = build_store()
+    fetchers = start_all(store)
+    try:
+        assert len(fetchers) == len(SOURCES)
+        assert all(f.daemon for f in fetchers)
+    finally:
+        for f in fetchers:
+            f.stop()
+
+
+def test_flights_factory_prefers_env_coords_over_station(monkeypatch):
+    monkeypatch.setenv("FLIGHT_LAT", "38.5")
+    monkeypatch.setenv("FLIGHT_LON", "-77.5")
+    source = next(s for s in SOURCES if s.name == "flights")
+    with patch("metro_display.flights.get_nearby", return_value=[]) as mock_nearby:
+        fetch = source.factory()
+        fetch()
+    assert mock_nearby.call_args[0][0] == [38.5, -77.5]
+
+
+def test_weather_factory_resolves_station_coords_once(monkeypatch):
+    source = next(s for s in SOURCES if s.name == "weather")
+    with patch("metro_display.trains.get_station_coords", return_value=[38.9, -77.0]) as mock_coords:
+        with patch("metro_display.weather.get_weather", return_value={"temp": 70}):
+            with patch("metro_display.weather.get_pollen", return_value="LOW"):
+                fetch = source.factory()
+                fetch()
+                fetch()
+    assert mock_coords.call_count == 1
+
+
+def test_weather_fetch_attaches_pollen_and_reuses_it_between_refreshes():
+    source = next(s for s in SOURCES if s.name == "weather")
+    with patch("metro_display.trains.get_station_coords", return_value=[38.9, -77.0]):
+        with patch("metro_display.weather.get_weather", return_value={"temp": 70}):
+            with patch("metro_display.weather.get_pollen", return_value="HIGH") as mock_pollen:
+                fetch = source.factory()
+                first = fetch()
+                second = fetch()
+    assert first["pollen"] == "HIGH"
+    assert second["pollen"] == "HIGH"
+    assert mock_pollen.call_count == 1  # 6h cadence, not once per weather poll
+
+
+def test_weather_fetch_survives_pollen_failure_and_keeps_stale_pollen():
+    source = next(s for s in SOURCES if s.name == "weather")
+    pollen_results = ["MODERATE", Exception("pollen down")]
+
+    def pollen_side_effect(_coords):
+        result = pollen_results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    with patch("metro_display.trains.get_station_coords", return_value=[38.9, -77.0]):
+        with patch("metro_display.weather.get_weather", return_value={"temp": 70}):
+            with patch("metro_display.weather.get_pollen", side_effect=pollen_side_effect):
+                fetch = source.factory(pollen_interval=0)
+                first = fetch()
+                second = fetch()
+    assert first["pollen"] == "MODERATE"
+    assert second["pollen"] == "MODERATE"  # stale value preserved

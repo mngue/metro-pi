@@ -9,16 +9,7 @@ load_dotenv()  # must run before any module reads os.environ
 
 from .base import Base
 from .matrix_backend import graphics
-from .data_store import (
-    DataStore,
-    TrainsFetcher,
-    WeatherFetcher,
-    NewsFetcher,
-    FlightsFetcher,
-    StocksFetcher,
-    SportsFetcher,
-    GolfFetcher,
-)
+from .fetchers import build_store, start_all
 from .flight_ticker import flight_strip_layout
 from .info_rotation import InfoRotation, format_stocks_text, format_sports_text, format_golf_text
 from .no_alert_animation import (
@@ -128,14 +119,8 @@ class MetroDisplay(Base):
     def run(self):
         self.canvas = self.matrix.CreateFrameCanvas()
 
-        data_store = DataStore()
-        TrainsFetcher(data_store).start()
-        WeatherFetcher(data_store).start()
-        NewsFetcher(data_store).start()
-        FlightsFetcher(data_store).start()
-        StocksFetcher(data_store).start()
-        SportsFetcher(data_store).start()
-        GolfFetcher(data_store).start()
+        data_store = build_store()
+        start_all(data_store)
 
         weather_x_pos = 0.0
         alert_x_pos = 0.0
@@ -169,10 +154,10 @@ class MetroDisplay(Base):
                     dim_loop_0 = now
                     self._check_dim_time()
 
-                trains, _ = data_store.get_trains()
-                weather, _ = data_store.get_weather()
-                news, _ = data_store.get_news()
-                flights, _ = data_store.get_flights()
+                trains, _ = data_store.trains.get()
+                weather, _ = data_store.weather.get()
+                news, _ = data_store.news.get()
+                flights, _ = data_store.flights.get()
 
                 if weather is not None:
                     self._draw_weather(weather)
@@ -254,9 +239,9 @@ class MetroDisplay(Base):
                             self._draw_alert_ticker(alert, 0, now)
                     else:
                         alert_x_pos = 0.0
-                        stocks, _ = data_store.get_stocks()
-                        sports, _ = data_store.get_sports()
-                        golf, _ = data_store.get_golf()
+                        stocks, _ = data_store.stocks.get()
+                        sports, _ = data_store.sports.get()
+                        golf, _ = data_store.golf.get()
 
                         available_types = ["cat"]
                         if stocks:

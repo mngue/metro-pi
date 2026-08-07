@@ -6,7 +6,13 @@ run once on the thread that returns the actual fetch function. A factory
 that raises is a permanent failure — the error flag is set and the thread
 exits rather than retrying forever.
 """
+import os
 import threading
+import time
+from collections import namedtuple
+
+from . import flights, golf, news, sports, stocks, trains, weather
+from .store import DataStore
 
 
 class PollingFetcher(threading.Thread):
@@ -42,3 +48,85 @@ class PollingFetcher(threading.Thread):
                 print(f"{self._name}: {e}")
                 self._state.set_error()
             self._stop_event.wait(self._interval)
+
+
+WEATHER_INTERVAL = 120
+POLLEN_INTERVAL = 21600  # 6h — pollen barely moves; weather polls far faster
+FLIGHT_RADIUS_DEFAULT = 10
+
+Source = namedtuple("Source", "name default factory interval")
+
+
+def _simple(fetch):
+    """Adapt a zero-arg fetch function to the factory protocol."""
+    return lambda: fetch
+
+
+def _flights_factory():
+    """Resolves coords once, then polls aircraft within the configured radius."""
+    radius = int(os.environ.get("FLIGHT_RADIUS_NM", FLIGHT_RADIUS_DEFAULT))
+    coords = _flight_coords()
+    if not coords:
+        raise RuntimeError("no coordinates available for flights")
+    return lambda: flights.get_nearby(coords, radius)
+
+
+def _flight_coords():
+    lat = os.environ.get("FLIGHT_LAT")
+    lon = os.environ.get("FLIGHT_LON")
+    if lat and lon:
+        return [float(lat), float(lon)]
+    return trains.get_station_coords()
+
+
+def _weather_factory(pollen_interval=POLLEN_INTERVAL):
+    """Resolves station coords once, then polls weather on the normal
+    interval while refreshing pollen on a much slower cadence. A pollen
+    failure keeps the last known value rather than dropping the field."""
+    coords = trains.get_station_coords()
+    state = {"pollen": None, "next_pollen": 0.0}
+
+    def fetch():
+        now = time.monotonic()
+        if now >= state["next_pollen"]:
+            try:
+                pollen = weather.get_pollen(coords)
+                if pollen is not None:
+                    state["pollen"] = pollen
+            except Exception as e:
+                print(f"weather: pollen refresh failed: {e}")
+            state["next_pollen"] = now + pollen_interval
+
+        result = weather.get_weather(coords)
+        if state["pollen"] is not None:
+            result = dict(result, pollen=state["pollen"])
+        return result
+
+    return fetch
+
+
+SOURCES = (
+    Source("trains",  [],   _simple(trains.get_predictions),  10),
+    Source("weather", None, _weather_factory,                 WEATHER_INTERVAL),
+    Source("news",    "",   _simple(news.get_news),           18000),
+    Source("flights", [],   _flights_factory,                 30),
+    Source("stocks",  [],   _simple(stocks.get_indices),      300),
+    Source("sports",  [],   _simple(sports.get_active_teams), 60),
+    Source("golf",    {},   _simple(golf.get_leaderboard),    120),
+)
+
+
+def build_store():
+    """A DataStore with one SourceState per registered source."""
+    return DataStore({s.name: s.default for s in SOURCES})
+
+
+def start_all(store):
+    """Start one daemon PollingFetcher per source. Returns them so the
+    caller can stop them; the display never does, but tests do."""
+    fetchers = [
+        PollingFetcher(s.name, store[s.name], s.factory, s.interval) for s in SOURCES
+    ]
+    for fetcher in fetchers:
+        fetcher.start()
+    return fetchers
