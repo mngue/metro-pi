@@ -24,7 +24,7 @@ class Golf:
             leaders = [
                 {
                     "position": c["order"],
-                    "name": c["athlete"]["fullName"].split()[-1],
+                    "name": _short_player_name(c["athlete"]["fullName"]),
                     "score": c["score"],
                 }
                 for c in competitors
@@ -33,6 +33,15 @@ class Golf:
         except Exception as e:
             print(f"Golf: fetch error: {e}")
             return {}
+
+
+def _short_player_name(full_name):
+    """'Scottie Scheffler' -> 'S Scheffler'. Names with no separate first
+    name (single word) are returned as-is."""
+    parts = full_name.split()
+    if len(parts) < 2:
+        return full_name
+    return f"{parts[0][0]} {parts[-1]}"
 
 
 def _shorten_name(name):

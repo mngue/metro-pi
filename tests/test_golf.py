@@ -26,8 +26,28 @@ def test_get_leaderboard_returns_top_5_sorted_by_order():
     leaders = result["leaders"]
     assert len(leaders) == 5
     assert [p["position"] for p in leaders] == [1, 2, 3, 4, 5]
-    assert [p["name"] for p in leaders] == ["Scheffler", "McIlroy", "Rahm", "Thomas", "Finau"]
+    assert [p["name"] for p in leaders] == ["S Scheffler", "R McIlroy", "J Rahm", "J Thomas", "T Finau"]
     assert leaders[0]["score"] == "-18"
+
+
+def test_get_leaderboard_uses_first_initial_and_last_name():
+    competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
+    payload = {"events": [{"name": "Rocket Classic", "competitions": [{"competitors": competitors}]}]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = Golf.get_leaderboard()
+
+    assert result["leaders"][0]["name"] == "S Scheffler"
+
+
+def test_get_leaderboard_keeps_single_word_name_as_is():
+    competitors = [{"order": 1, "athlete": {"fullName": "Pepper"}, "score": "-3"}]
+    payload = {"events": [{"name": "Rocket Classic", "competitions": [{"competitors": competitors}]}]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = Golf.get_leaderboard()
+
+    assert result["leaders"][0]["name"] == "Pepper"
 
 
 def test_get_leaderboard_drops_generic_trailing_word():
