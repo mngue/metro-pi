@@ -443,7 +443,7 @@ def test_get_stocks_default_is_empty_list():
 
 def test_set_stocks_stores_data_and_clears_error():
     ds = DataStore()
-    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    stocks = [{'label': 'DOW', 'pct_change': 0.4}]
     ds.set_stocks_error()
     ds.set_stocks(stocks)
     data, error = ds.get_stocks()
@@ -453,7 +453,7 @@ def test_set_stocks_stores_data_and_clears_error():
 
 def test_set_stocks_error_preserves_stale_data():
     ds = DataStore()
-    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    stocks = [{'label': 'DOW', 'pct_change': 0.4}]
     ds.set_stocks(stocks)
     ds.set_stocks_error()
     data, error = ds.get_stocks()
@@ -463,7 +463,7 @@ def test_set_stocks_error_preserves_stale_data():
 
 def test_stocks_fetcher_stores_result_on_success():
     ds = DataStore()
-    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    stocks = [{'label': 'DOW', 'pct_change': 0.4}]
 
     with patch('metro_display.data_store.Stocks.get_indices', return_value=stocks):
         fetcher = StocksFetcher(ds, interval=0.05)
@@ -493,7 +493,7 @@ def test_stocks_fetcher_sets_error_on_exception():
 
 def test_stocks_fetcher_sets_error_and_preserves_stale_data_when_result_is_none():
     ds = DataStore()
-    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    stocks = [{'label': 'DOW', 'pct_change': 0.4}]
     ds.set_stocks(stocks)
 
     with patch('metro_display.data_store.Stocks.get_indices', return_value=None):
@@ -510,7 +510,7 @@ def test_stocks_fetcher_sets_error_and_preserves_stale_data_when_result_is_none(
 
 def test_stocks_fetcher_clears_error_on_recovery():
     ds = DataStore()
-    stocks = [{'label': 'DOW', 'price': 34567.12, 'pct_change': 0.4}]
+    stocks = [{'label': 'DOW', 'pct_change': 0.4}]
 
     side_effects = [Exception("timeout"), stocks]
     with patch('metro_display.data_store.Stocks.get_indices', side_effect=side_effects):

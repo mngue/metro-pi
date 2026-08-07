@@ -14,7 +14,7 @@ def _index_response(price, previous_close):
     return mock
 
 
-def test_get_indices_returns_price_and_pct_change_for_each_index():
+def test_get_indices_returns_pct_change_for_each_index():
     responses = [
         _index_response(34567.12, 34427.0),
         _index_response(4321.55, 4326.30),
@@ -28,7 +28,7 @@ def test_get_indices_returns_price_and_pct_change_for_each_index():
     assert mock_get.call_args.kwargs["headers"]["User-Agent"]
     assert len(result) == 3
     assert [r["label"] for r in result] == ["DOW", "S&P", "NASDAQ"]
-    assert result[0]["price"] == 34567.12
+    assert "price" not in result[0]
     assert round(result[0]["pct_change"], 3) == round((34567.12 - 34427.0) / 34427.0 * 100, 3)
     assert round(result[1]["pct_change"], 3) == round((4321.55 - 4326.30) / 4326.30 * 100, 3)
 

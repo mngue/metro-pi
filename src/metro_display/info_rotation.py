@@ -63,7 +63,7 @@ class InfoRotation:
 
 def format_stocks_entry(index):
     sign = "+" if index["pct_change"] >= 0 else ""
-    return f"{index['label']} {index['price']:,.0f} {sign}{index['pct_change']:.1f}%"
+    return f"{index['label']} {sign}{index['pct_change']:.1f}%"
 
 
 def format_stocks_text(indices):

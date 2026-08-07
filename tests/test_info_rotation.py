@@ -11,10 +11,10 @@ from metro_display.info_rotation import (
 
 def test_format_stocks_text_joins_indices_with_signed_pct():
     indices = [
-        {"label": "DOW", "price": 34567.0, "pct_change": 0.42},
-        {"label": "S&P", "price": 4321.5, "pct_change": -0.11},
+        {"label": "DOW", "pct_change": 0.42},
+        {"label": "S&P", "pct_change": -0.11},
     ]
-    assert format_stocks_text(indices) == "DOW 34,567 +0.4%   S&P 4,322 -0.1%"
+    assert format_stocks_text(indices) == "DOW +0.4%   S&P -0.1%"
 
 
 def test_format_stocks_text_empty_list_is_empty_string():

@@ -20,8 +20,8 @@ _HEADERS = {
 class Stocks:
     @staticmethod
     def get_indices():
-        """Return [{label, price, pct_change}, ...], one entry per index
-        that fetched successfully. None if every index fails."""
+        """Return [{label, pct_change}, ...], one entry per index that
+        fetched successfully. None if every index fails."""
         print("getting stocks")
         results = []
         for index in INDICES:
@@ -34,7 +34,6 @@ class Stocks:
                 pct_change = (price - previous_close) / previous_close * 100
                 results.append({
                     "label": index["label"],
-                    "price": price,
                     "pct_change": pct_change,
                 })
             except Exception as e:
