@@ -117,9 +117,6 @@ body_font.LoadFont(_font_path("5x8.bdf"))
 b_font = graphics.Font()
 b_font.LoadFont(_font_path("5x7.bdf"))
 
-closed_font = graphics.Font()
-closed_font.LoadFont(_font_path("9x15.bdf"))
-
 SCROLL_PX_SEC = 30  # pixels per second — tune to taste
 TARGET_FPS = SCROLL_PX_SEC  # 1 pixel per frame = smooth scroll at this speed
 
@@ -368,29 +365,6 @@ class MetroDisplay(Base):
         graphics.DrawText(self.canvas, title_font, 1, 48, red, "LN")
         graphics.DrawText(self.canvas, title_font, 15, 48, red, "DEST")
         graphics.DrawText(self.canvas, title_font, self.canvas.width - 15, 48, red, "MIN")
-
-    def _draw_closed(self):
-        graphics.DrawLine(
-            self.canvas, 4, self.canvas.height / 4, self.canvas.width - 5, self.canvas.height / 4, purple
-        )
-        graphics.DrawLine(
-            self.canvas,
-            4,
-            self.canvas.height / 2 - 2,
-            self.canvas.width - 5,
-            self.canvas.height / 2 - 2,
-            purple,
-        )
-        graphics.DrawLine(self.canvas, 3, self.canvas.height / 4 + 1, 3, self.canvas.height / 2 - 3, purple)
-        graphics.DrawLine(
-            self.canvas,
-            self.canvas.width - 4,
-            self.canvas.height / 4 + 1,
-            self.canvas.width - 4,
-            self.canvas.height / 2 - 3,
-            purple,
-        )
-        graphics.DrawText(self.canvas, closed_font, 5, self.canvas.height / 2 - 4, red, "CLOSED")
 
     def _draw_trains(self, trains):
         height = 55

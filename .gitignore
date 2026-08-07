@@ -17,3 +17,5 @@ rgbmatrix
 samples
 share
 test
+*.swp
+*.swo
