@@ -3,8 +3,8 @@ import requests
 
 LEADERBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard"
 TOP_N = 5
-_SKIP_WORDS = {"the", "of", "a", "an", "and", "at", "in"}
-_MAX_SHORT_NAME_LEN = 6
+_LEADING_SKIP = {"the"}
+_GENERIC_SUFFIXES = {"championship", "tournament", "classic", "invitational", "open"}
 
 
 class Golf:
@@ -36,9 +36,15 @@ class Golf:
 
 
 def _shorten_name(name):
-    """Acronym from initial letters of significant words, e.g.
-    'Wyndham Championship' -> 'WC'. Falls back to the full name if it
-    contains no usable words."""
-    words = [w for w in name.split() if w.lower() not in _SKIP_WORDS]
-    letters = [w[0].upper() for w in words if w[0].isalpha()]
-    return "".join(letters)[:_MAX_SHORT_NAME_LEN] or name
+    """Drop a leading 'The' and a single trailing generic word
+    (Championship/Tournament/Classic/Invitational/Open) so the
+    sponsor/location name that actually identifies the event stands
+    alone, e.g. 'Wyndham Championship' -> 'WYNDHAM',
+    'PGA Championship' -> 'PGA'. The generic suffix is only dropped
+    when at least one other word remains, so a bare 'Open' stays 'OPEN'."""
+    words = name.split()
+    if words and words[0].lower() in _LEADING_SKIP:
+        words = words[1:]
+    if len(words) > 1 and words[-1].lower() in _GENERIC_SUFFIXES:
+        words = words[:-1]
+    return " ".join(words).upper() or name.upper()

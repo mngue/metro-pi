@@ -30,24 +30,44 @@ def test_get_leaderboard_returns_top_5_sorted_by_order():
     assert leaders[0]["score"] == "-18"
 
 
-def test_get_leaderboard_includes_shortened_tournament_name():
+def test_get_leaderboard_drops_generic_trailing_word():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
     payload = {"events": [{"name": "Wyndham Championship", "competitions": [{"competitors": competitors}]}]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
         result = Golf.get_leaderboard()
 
-    assert result["tournament"] == "WC"
+    assert result["tournament"] == "WYNDHAM"
 
 
-def test_get_leaderboard_tournament_name_skips_filler_words():
+def test_get_leaderboard_drops_leading_the_and_generic_trailing_word():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
     payload = {"events": [{"name": "The Open Championship", "competitions": [{"competitors": competitors}]}]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
         result = Golf.get_leaderboard()
 
-    assert result["tournament"] == "OC"
+    assert result["tournament"] == "OPEN"
+
+
+def test_get_leaderboard_keeps_bare_generic_word_when_nothing_else_remains():
+    competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
+    payload = {"events": [{"name": "Open", "competitions": [{"competitors": competitors}]}]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = Golf.get_leaderboard()
+
+    assert result["tournament"] == "OPEN"
+
+
+def test_get_leaderboard_keeps_full_name_when_no_generic_word_to_drop():
+    competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
+    payload = {"events": [{"name": "AT&T Pebble Beach Pro-Am", "competitions": [{"competitors": competitors}]}]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = Golf.get_leaderboard()
+
+    assert result["tournament"] == "AT&T PEBBLE BEACH PRO-AM"
 
 
 def test_get_leaderboard_returns_empty_dict_when_no_active_tournament():
