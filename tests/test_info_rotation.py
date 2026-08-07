@@ -51,25 +51,21 @@ def test_format_golf_text_empty_dict_is_empty_string():
 # --- InfoRotation ---
 
 class _FakeRng:
-    """Deterministic stand-in for random.Random."""
+    """Deterministic stand-in for random.Random. The hold duration is now a
+    fixed constructor argument rather than randomized, so this only needs
+    to fake .random() (used solely for the cat appearance check)."""
 
-    def __init__(self, randoms=None, durations=None):
+    def __init__(self, randoms=None):
         self._randoms = list(randoms) if randoms is not None else []
-        self._durations = list(durations) if durations is not None else []
-        self.uniform_args = []
 
     def random(self):
         return self._randoms.pop(0)
 
-    def uniform(self, a, b):
-        self.uniform_args.append((a, b))
-        return self._durations.pop(0) if self._durations else 30.0
-
 
 def test_round_robins_through_available_content_types_in_order():
     # random() always >= cat_probability, so cat is never picked
-    rng = _FakeRng(randoms=[0.5] * 6, durations=[10.0] * 6)
-    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+    rng = _FakeRng(randoms=[0.5] * 4)
+    rotation = InfoRotation(rng=rng, duration=10.0, cat_probability=0.1)
     available = ["cat", "stocks", "sports", "golf"]
 
     picks = []
@@ -82,8 +78,8 @@ def test_round_robins_through_available_content_types_in_order():
 
 
 def test_holds_selection_until_duration_elapses():
-    rng = _FakeRng(randoms=[0.5, 0.5], durations=[10.0, 10.0])
-    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+    rng = _FakeRng(randoms=[0.5, 0.5])
+    rotation = InfoRotation(rng=rng, duration=10.0, cat_probability=0.1)
     available = ["cat", "stocks", "sports"]
 
     assert rotation.current(now=0.0, available_types=available) == "stocks"
@@ -92,7 +88,7 @@ def test_holds_selection_until_duration_elapses():
 
 
 def test_cat_is_picked_when_random_draw_is_below_cat_probability():
-    rng = _FakeRng(randoms=[0.05], durations=[30.0])
+    rng = _FakeRng(randoms=[0.05])
     rotation = InfoRotation(rng=rng, cat_probability=0.1)
 
     assert rotation.current(now=0.0, available_types=["cat", "stocks", "sports"]) == "cat"
@@ -101,22 +97,22 @@ def test_cat_is_picked_when_random_draw_is_below_cat_probability():
 def test_cat_probability_is_not_consulted_when_cat_unavailable():
     # if random() were consulted it would return a value below cat_probability;
     # since cat isn't in available_types, it must not be picked regardless.
-    rng = _FakeRng(randoms=[0.05], durations=[30.0])
+    rng = _FakeRng(randoms=[0.05])
     rotation = InfoRotation(rng=rng, cat_probability=0.1)
 
     assert rotation.current(now=0.0, available_types=["stocks", "sports"]) == "stocks"
 
 
 def test_falls_back_to_cat_when_no_content_available():
-    rng = _FakeRng(durations=[30.0])
+    rng = _FakeRng()
     rotation = InfoRotation(rng=rng)
 
     assert rotation.current(now=0.0, available_types=["cat"]) == "cat"
 
 
 def test_round_robin_skips_unavailable_type_and_resumes_from_last_position():
-    rng = _FakeRng(randoms=[0.5, 0.5, 0.5], durations=[10.0, 10.0, 10.0])
-    rotation = InfoRotation(rng=rng, cat_probability=0.1)
+    rng = _FakeRng(randoms=[0.5, 0.5, 0.5])
+    rotation = InfoRotation(rng=rng, duration=10.0, cat_probability=0.1)
 
     assert rotation.current(now=0.0, available_types=["cat", "stocks", "sports", "golf"]) == "stocks"
     # sports drops out; round robin should skip straight to golf, not repeat stocks
@@ -125,10 +121,12 @@ def test_round_robin_skips_unavailable_type_and_resumes_from_last_position():
     assert rotation.current(now=20.0, available_types=["cat", "stocks", "sports", "golf"]) == "stocks"
 
 
-def test_duration_is_drawn_from_the_configured_range():
-    rng = _FakeRng(randoms=[0.5], durations=[7.5])
-    rotation = InfoRotation(rng=rng, min_duration=5.0, max_duration=15.0, cat_probability=0.1)
+def test_duration_is_fixed_at_the_configured_value():
+    rng = _FakeRng(randoms=[0.5, 0.5])
+    rotation = InfoRotation(rng=rng, duration=12.0, cat_probability=0.1)
 
-    rotation.current(now=0.0, available_types=["cat", "stocks"])
-
-    assert rng.uniform_args == [(5.0, 15.0)]
+    assert rotation.current(now=0.0, available_types=["cat", "stocks", "sports"]) == "stocks"
+    # still holding just before the fixed 12s duration elapses
+    assert rotation.current(now=11.9, available_types=["cat", "stocks", "sports"]) == "stocks"
+    # duration elapsed exactly at 12.0 -> advances
+    assert rotation.current(now=12.0, available_types=["cat", "stocks", "sports"]) == "sports"

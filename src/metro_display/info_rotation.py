@@ -2,30 +2,28 @@
 fills the no-alert row. No display/rgbmatrix imports."""
 import random
 
-DEFAULT_MIN_DURATION = 20.0
-DEFAULT_MAX_DURATION = 45.0
+DEFAULT_DURATION = 30.0
 DEFAULT_CAT_PROBABILITY = 0.1
 
 
 class InfoRotation:
     """Round-robins through the available content types (stocks/sports/golf,
-    in that fixed order), holding each selection for a random duration
-    before advancing. The cat is a rare treat: each pick has a small chance
-    of showing the cat instead of advancing the round robin, and the cat is
-    the guaranteed fallback when no content type is available."""
+    in that fixed order), holding each selection for a fixed duration
+    before advancing. The cat is the sole source of randomness: each pick
+    has a small chance of showing the cat instead of advancing the round
+    robin, and the cat is the guaranteed fallback when no content type is
+    available. Everything else about the sequence is deterministic."""
 
     CONTENT_ORDER = ("stocks", "sports", "golf")
 
     def __init__(
         self,
         rng=None,
-        min_duration=DEFAULT_MIN_DURATION,
-        max_duration=DEFAULT_MAX_DURATION,
+        duration=DEFAULT_DURATION,
         cat_probability=DEFAULT_CAT_PROBABILITY,
     ):
         self._rng = rng if rng is not None else random.Random()
-        self._min_duration = min_duration
-        self._max_duration = max_duration
+        self._duration = duration
         self._cat_probability = cat_probability
         self._current = "cat"
         self._expires_at = None
@@ -41,7 +39,7 @@ class InfoRotation:
             or self._current not in available_types
         ):
             self._pick_next(available_types)
-            self._expires_at = now + self._rng.uniform(self._min_duration, self._max_duration)
+            self._expires_at = now + self._duration
         return self._current
 
     def _pick_next(self, available_types):
