@@ -1,11 +1,16 @@
 #!/usr/bin/env python
+import os
 import requests
 
-API_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+API_URL = "https://api.twelvedata.com/quote"
+STOCKS_KEY = os.environ.get("STOCKS_KEY")
+if not STOCKS_KEY:
+    print("WARNING: STOCKS_KEY not set in environment")
+
 INDICES = [
-    {"label": "DOW", "symbol": "%5EDJI"},
-    {"label": "S&P", "symbol": "%5EGSPC"},
-    {"label": "NASDAQ", "symbol": "%5EIXIC"},
+    {"label": "DOW", "symbol": "DJI"},
+    {"label": "S&P", "symbol": "SPX"},
+    {"label": "NASDAQ", "symbol": "IXIC"},
 ]
 
 
@@ -13,23 +18,26 @@ class Stocks:
     @staticmethod
     def get_indices():
         """Return [{label, price, pct_change}, ...], one entry per index
-        that fetched successfully. None if every index fails."""
-        results = []
-        for index in INDICES:
-            try:
-                url = API_URL.format(symbol=index["symbol"])
-                response = requests.get(url, timeout=10).json()
-                meta = response["chart"]["result"][0]["meta"]
-                price = meta["regularMarketPrice"]
-                previous_close = meta.get("previousClose", meta.get("chartPreviousClose"))
-                pct_change = (price - previous_close) / previous_close * 100
+        present in the response. None if the request fails entirely or
+        the response has no usable data for any tracked index."""
+        try:
+            symbols = ",".join(index["symbol"] for index in INDICES)
+            response = requests.get(
+                API_URL,
+                params={"symbol": symbols, "apikey": STOCKS_KEY},
+                timeout=10,
+            ).json()
+            results = []
+            for index in INDICES:
+                quote = response.get(index["symbol"])
+                if not quote or "close" not in quote or "percent_change" not in quote:
+                    continue
                 results.append({
                     "label": index["label"],
-                    "price": price,
-                    "pct_change": pct_change,
+                    "price": float(quote["close"]),
+                    "pct_change": float(quote["percent_change"]),
                 })
-            except Exception as e:
-                print(f"Stocks: {index['label']} fetch error: {e}")
-        if not results:
+            return results or None
+        except Exception as e:
+            print(f"Stocks: fetch error: {e}")
             return None
-        return results
