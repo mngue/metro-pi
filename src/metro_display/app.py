@@ -172,21 +172,17 @@ class MetroDisplay(Base):
                     dim_loop_0 = now
                     self._check_dim_time()
 
-                trains, trains_error = data_store.get_trains()
-                weather, weather_error = data_store.get_weather()
-                news, news_error = data_store.get_news()
-                flights, flights_error = data_store.get_flights()
+                trains, _ = data_store.get_trains()
+                weather, _ = data_store.get_weather()
+                news, _ = data_store.get_news()
+                flights, _ = data_store.get_flights()
 
                 if weather is not None:
                     self._draw_weather(weather)
-                    if weather_error:
-                        self._draw_error_dot(44, 1)
 
                 if len(trains) > 0:
                     self._draw_headers()
                     self._draw_trains(trains)
-                    if trains_error:
-                        self._draw_error_dot(0, 42)
 
                 # Flight ticker (bottom strip)
                 flight_width = self._draw_flights(flights, flight_x_pos)
@@ -198,8 +194,6 @@ class MetroDisplay(Base):
                         flight_x_pos -= scroll_delta
                 else:
                     flight_x_pos = 0.0
-                if flights_error:
-                    self._draw_error_dot(self.canvas.width - 2, 88)
                 if int(flight_x_pos) + flight_width < 0 and flight_width > self.canvas.width:
                     flight_x_pos = 0.0
                     flight_loop_0 = now
@@ -216,8 +210,6 @@ class MetroDisplay(Base):
                             news_x_pos -= scroll_delta
                     else:
                         news_x_pos = 0.0
-                    if news_error:
-                        self._draw_error_dot(0, 24)
                     if int(news_x_pos) + news_len < 0 and news_len > self.canvas.width:
                         news_x_pos = 0.0
                         news_loop_0 = now
@@ -265,9 +257,9 @@ class MetroDisplay(Base):
                             self._draw_alert_ticker(alert, 0, now)
                     else:
                         alert_x_pos = 0.0
-                        stocks, stocks_error = data_store.get_stocks()
-                        sports, sports_error = data_store.get_sports()
-                        golf, golf_error = data_store.get_golf()
+                        stocks, _ = data_store.get_stocks()
+                        sports, _ = data_store.get_sports()
+                        golf, _ = data_store.get_golf()
 
                         available_types = ["cat"]
                         if stocks:
@@ -307,13 +299,6 @@ class MetroDisplay(Base):
                                 info_loop_0 = now
                                 graphics.DrawText(self.canvas, body_font, 0, 30, orange, info_text)
 
-                        if stocks_error:
-                            self._draw_error_dot(10, 24)
-                        if sports_error:
-                            self._draw_error_dot(13, 24)
-                        if golf_error:
-                            self._draw_error_dot(16, 24)
-
                 self.canvas = self.matrix.SwapOnVSync(self.canvas)
 
                 elapsed = time.monotonic() - now
@@ -336,12 +321,6 @@ class MetroDisplay(Base):
         current_time = time.strftime("%I:%M:%S", t)
         graphics.DrawText(self.canvas, b_font, 0, 6, date, current_date)
         graphics.DrawText(self.canvas, b_font, 0, 14, purple, current_time.upper())
-
-    def _draw_error_dot(self, x, y):
-        """Draw a 2x2 red dot to indicate a background fetch error."""
-        for dx in range(2):
-            for dy in range(2):
-                self.canvas.SetPixel(x + dx, y + dy, 255, 0, 0)
 
     def _draw_flight_chip(self, x, palette):
         """Draw a full-height airline livery chip: 2-3 stacked color bands."""

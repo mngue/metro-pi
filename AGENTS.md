@@ -45,7 +45,7 @@ make service-uninstall
 
 **Threading model:** Three daemon threads (`TrainsFetcher`, `WeatherFetcher`, `NewsFetcher` in `metro_display/data_store.py`) fetch data on independent intervals (10s / 120s / 18000s) and write to a shared `DataStore`. The render loop in `metro_display/app.py` reads from `DataStore` ~30fps without blocking on network. Each data source has its own `threading.Lock`; `get_*()` returns `(data, error_bool)` in one atomic operation.
 
-**Error visibility:** When a fetcher fails, `set_*_error()` sets the error flag but preserves stale data. The render loop draws a 2x2 red pixel (`_draw_error_dot`) at a fixed coordinate per source to signal the failure without clearing the display.
+**Error visibility:** When a fetcher fails, `set_*_error()` sets the error flag but preserves stale data, and the fetcher logs the failure via `print()`. The render loop does not display fetch errors on the panel — it reads only the data half of `get_*()`'s `(data, error_bool)` tuple and keeps rendering the last good data. Check the process/service logs to see fetch failures.
 
 **`metro_display/base.py`** - thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` extends it; `python -m metro_display` is the entry point.
 
