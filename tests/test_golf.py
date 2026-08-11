@@ -1,5 +1,6 @@
 # tests/test_golf.py
 import pytest
+from datetime import date, datetime, timezone
 from unittest.mock import patch, MagicMock
 from metro_display.golf import get_leaderboard
 
@@ -8,6 +9,33 @@ def _response(payload):
     mock = MagicMock()
     mock.json.return_value = payload
     return mock
+
+
+def _utc_z(local_date, hour=12):
+    """Build the UTC 'Z' timestamp ESPN would send for an event day that
+    lands on `local_date` in this machine's timezone. Anchoring at local
+    noon means the round trip back through _local_date is exact under any
+    UTC offset, so these tests pass on a Mac and on the Pi alike."""
+    local_noon = datetime(local_date.year, local_date.month, local_date.day, hour).astimezone()
+    return local_noon.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
+
+# A Thu-Sun tournament week, with NOW landing on the Saturday inside it.
+START = date(2026, 8, 6)
+END = date(2026, 8, 9)
+NOW = datetime(2026, 8, 8, 14, 0)
+LIVE = {"type": {"state": "in"}}
+FINAL = {"type": {"state": "post"}}
+
+
+def _event(name, competitors, start=START, end=END, status=LIVE):
+    return {
+        "name": name,
+        "date": _utc_z(start),
+        "endDate": _utc_z(end),
+        "status": status,
+        "competitions": [{"competitors": competitors}],
+    }
 
 
 def test_get_leaderboard_returns_top_5_sorted_by_order():
@@ -19,10 +47,10 @@ def test_get_leaderboard_returns_top_5_sorted_by_order():
         {"order": 5, "athlete": {"fullName": "Tony Finau"}, "score": "-11"},
         {"order": 6, "athlete": {"fullName": "Xander Schauffele"}, "score": "-10"},
     ]
-    payload = {"events": [{"name": "Rocket Classic", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("Rocket Classic", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     leaders = result["leaders"]
     assert len(leaders) == 5
@@ -33,60 +61,60 @@ def test_get_leaderboard_returns_top_5_sorted_by_order():
 
 def test_get_leaderboard_uses_first_initial_and_last_name():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
-    payload = {"events": [{"name": "Rocket Classic", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("Rocket Classic", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["leaders"][0]["name"] == "S Scheffler"
 
 
 def test_get_leaderboard_keeps_single_word_name_as_is():
     competitors = [{"order": 1, "athlete": {"fullName": "Pepper"}, "score": "-3"}]
-    payload = {"events": [{"name": "Rocket Classic", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("Rocket Classic", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["leaders"][0]["name"] == "Pepper"
 
 
 def test_get_leaderboard_drops_generic_trailing_word():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
-    payload = {"events": [{"name": "Wyndham Championship", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("Wyndham Championship", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["tournament"] == "WYNDHAM"
 
 
 def test_get_leaderboard_drops_leading_the_and_generic_trailing_word():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
-    payload = {"events": [{"name": "The Open Championship", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("The Open Championship", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["tournament"] == "OPEN"
 
 
 def test_get_leaderboard_keeps_bare_generic_word_when_nothing_else_remains():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
-    payload = {"events": [{"name": "Open", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("Open", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["tournament"] == "OPEN"
 
 
 def test_get_leaderboard_keeps_full_name_when_no_generic_word_to_drop():
     competitors = [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
-    payload = {"events": [{"name": "AT&T Pebble Beach Pro-Am", "competitions": [{"competitors": competitors}]}]}
+    payload = {"events": [_event("AT&T Pebble Beach Pro-Am", competitors)]}
 
     with patch("metro_display.golf.requests.get", return_value=_response(payload)):
-        result = get_leaderboard()
+        result = get_leaderboard(now=NOW)
 
     assert result["tournament"] == "AT&T PEBBLE BEACH PRO-AM"
 
