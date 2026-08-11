@@ -4,6 +4,7 @@ import random
 
 DEFAULT_DURATION = 30.0
 DEFAULT_CAT_PROBABILITY = 0.1
+SATURDAY = 5  # datetime.weekday(): Monday is 0, Saturday 5, Sunday 6
 
 
 class InfoRotation:
@@ -59,6 +60,23 @@ class InfoRotation:
             if candidate in content_types:
                 return candidate
         return content_types[0]
+
+
+def available_types(values, now):
+    """Which rotation types may be selected at wall-clock time `now`.
+    `values` maps each name in InfoRotation.CONTENT_ORDER to its raw stored
+    value; a falsy value means that source has nothing to show. Stocks
+    additionally drop out on weekends — the market is closed, so the numbers
+    are just Friday's close sitting there for two days. The cat is always
+    available, so the list is never empty."""
+    types = ["cat"]
+    for name in InfoRotation.CONTENT_ORDER:
+        if not values.get(name):
+            continue
+        if name == "stocks" and now.weekday() >= SATURDAY:
+            continue
+        types.append(name)
+    return types
 
 
 def format_stocks_entry(index):

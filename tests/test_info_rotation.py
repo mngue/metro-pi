@@ -1,6 +1,9 @@
 # tests/test_info_rotation.py
+from datetime import datetime
+
 from metro_display.info_rotation import (
     InfoRotation,
+    available_types,
     format_stocks_text,
     format_sports_text,
     format_golf_text,
@@ -130,3 +133,54 @@ def test_duration_is_fixed_at_the_configured_value():
     assert rotation.current(now=11.9, available_types=["cat", "stocks", "sports"]) == "stocks"
     # duration elapsed exactly at 12.0 -> advances
     assert rotation.current(now=12.0, available_types=["cat", "stocks", "sports"]) == "sports"
+
+
+# --- available_types ---
+
+# 2026-08-10 is a Monday, so the 15th is a Saturday and the 16th a Sunday.
+MONDAY = datetime(2026, 8, 10, 12, 0)
+FRIDAY = datetime(2026, 8, 14, 12, 0)
+SATURDAY = datetime(2026, 8, 15, 12, 0)
+SUNDAY = datetime(2026, 8, 16, 12, 0)
+
+ALL_PRESENT = {
+    "stocks": [{"label": "DOW", "pct_change": 0.4}],
+    "sports": [{"code": "COM", "score": "24-17", "period": "Q4", "clock": "2:15"}],
+    "golf": {"tournament": "WYNDHAM", "leaders": [{"position": 1, "name": "S Scheffler", "score": "-18"}]},
+}
+
+
+def test_available_types_includes_stocks_on_a_weekday():
+    assert available_types(ALL_PRESENT, MONDAY) == ["cat", "stocks", "sports", "golf"]
+
+
+def test_available_types_includes_stocks_on_friday():
+    assert "stocks" in available_types(ALL_PRESENT, FRIDAY)
+
+
+def test_available_types_excludes_stocks_on_saturday():
+    assert available_types(ALL_PRESENT, SATURDAY) == ["cat", "sports", "golf"]
+
+
+def test_available_types_excludes_stocks_on_sunday():
+    assert available_types(ALL_PRESENT, SUNDAY) == ["cat", "sports", "golf"]
+
+
+def test_available_types_keeps_sports_and_golf_on_the_weekend():
+    result = available_types(ALL_PRESENT, SATURDAY)
+    assert "sports" in result and "golf" in result
+
+
+def test_available_types_excludes_empty_values_on_a_weekday():
+    values = {"stocks": [], "sports": [], "golf": {}}
+    assert available_types(values, MONDAY) == ["cat"]
+
+
+def test_available_types_always_offers_the_cat():
+    assert available_types({}, SATURDAY) == ["cat"]
+
+
+def test_available_types_orders_content_by_rotation_order():
+    """InfoRotation._next_content_type walks CONTENT_ORDER, so the returned
+    list must not reorder the types."""
+    assert available_types(ALL_PRESENT, MONDAY)[1:] == list(InfoRotation.CONTENT_ORDER)
