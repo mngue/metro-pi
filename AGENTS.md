@@ -59,7 +59,7 @@ make service-uninstall
 | `flights` | 30s | `[{callsign, airline, altitude, direction, distance_mi}]` | No aircraft overhead |
 | `stocks` | 300s | `[{label, pct_change}]` | The fetcher itself raises if every index fails, so an empty list is never returned normally — a partial result (one or two indices down) is a shorter, non-empty list. Polling continues on weekends, but `info_rotation.available_types` drops stocks from the rotation Sat/Sun so the display never shows Friday's close as if it were current. |
 | `sports` | 60s | `[{code, status, opponent, score, period, clock}]` | The fetcher itself raises if every team's request fails, so an empty list is never returned for a total ESPN outage — a genuinely empty result means every tracked team's request succeeded and simply found no live game |
-| `golf` | 120s | `{tournament, leaders}` or `{}` | No tournament being played right now — none this week, already final, or outside the event's own Thu-Sun window |
+| `golf` | 120s | `{tournament, leaders}` or `{}` | No tournament being played right now — none this week, already final, the field not populated yet, or outside the event's own start→end window (Thu-Sun for a standard event) |
 
 Pollen (`weather.get_pollen`) rides the weather `PollingFetcher` on its own much slower cadence (`POLLEN_INTERVAL`, 6h) rather than getting its own thread, since it barely moves; see `_weather_factory` in `fetchers.py`. A pollen refresh failure keeps the last known value rather than dropping the field or erroring the whole weather fetch.
 

@@ -26,6 +26,7 @@ END = date(2026, 8, 9)
 NOW = datetime(2026, 8, 8, 14, 0)
 LIVE = {"type": {"state": "in"}}
 FINAL = {"type": {"state": "post"}}
+PRE = {"type": {"state": "pre"}}
 
 
 def _event(name, competitors, start=START, end=END, status=LIVE):
@@ -194,6 +195,18 @@ def test_get_leaderboard_returns_board_on_the_final_day_of_the_window():
         result = get_leaderboard(now=sunday)
 
     assert result["tournament"] == "WYNDHAM"
+
+
+def test_get_leaderboard_returns_empty_dict_when_field_not_populated_yet():
+    """A "pre" state event inside its date window but with no competitors yet
+    (ESPN hasn't populated the field) must not render a bare tournament name
+    with no leaders."""
+    payload = {"events": [_event("Wyndham Championship", [], status=PRE)]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=NOW)
+
+    assert result == {}
 
 
 def test_get_leaderboard_returns_empty_dict_when_dates_are_missing():
