@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+from datetime import datetime, timezone
+
 import requests
 
 LEADERBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard"
@@ -7,15 +9,18 @@ _LEADING_SKIP = {"the"}
 _GENERIC_SUFFIXES = {"championship", "tournament", "classic", "invitational", "open"}
 
 
-def get_leaderboard():
+def get_leaderboard(now=None):
     """Returns {"tournament": str, "leaders": [...]} for the top TOP_N.
-    Returns {} when there is no active tournament this week. Raises on
-    fetch or parse failure."""
+    Returns {} when no tournament is actually being played right now: no
+    event this week, the event has already finished, or today falls outside
+    the event's own play days. Raises on fetch or parse failure."""
     response = requests.get(LEADERBOARD_URL, timeout=10).json()
     events = response.get("events", [])
     if not events:
         return {}
     event = events[0]
+    if not _is_being_played(event, now if now is not None else datetime.now()):
+        return {}
     competitors = sorted(event["competitions"][0]["competitors"], key=lambda c: c["order"])[:TOP_N]
     leaders = [
         {
@@ -26,6 +31,37 @@ def get_leaderboard():
         for c in competitors
     ]
     return {"tournament": _shorten_name(event.get("name", "")), "leaders": leaders}
+
+
+def _is_being_played(event, now):
+    """ESPN keeps returning the previous week's finished event until the next
+    one comes around, so without this a final leaderboard sits on the display
+    for days. An event counts as being played when it has not gone final and
+    today is one of its own days — Thursday through Sunday for a standard PGA
+    event, but read from the event so a Monday weather finish still shows."""
+    if event.get("status", {}).get("type", {}).get("state") == "post":
+        return False
+    start = _local_date(event.get("date"))
+    end = _local_date(event.get("endDate"))
+    if start is None or end is None:
+        return False
+    return start <= now.date() <= end
+
+
+def _local_date(timestamp):
+    """'2026-08-06T04:00Z' -> the local date it falls on. ESPN sends UTC with
+    a 'Z' suffix, which datetime.fromisoformat rejects before Python 3.11.
+    Returns None when the field is missing or unparseable; the caller treats
+    that as 'not being played', since a stale board is worse than a blank."""
+    if not timestamp:
+        return None
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone().date()
 
 
 def _short_player_name(full_name):

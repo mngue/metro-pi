@@ -141,3 +141,90 @@ def test_get_leaderboard_raises_on_fetch_failure():
     with patch('metro_display.golf.requests.get', side_effect=Exception("503")):
         with pytest.raises(Exception, match="503"):
             get_leaderboard()
+
+
+def _one_competitor():
+    return [{"order": 1, "athlete": {"fullName": "Scottie Scheffler"}, "score": "-18"}]
+
+
+def test_get_leaderboard_returns_empty_dict_when_tournament_is_final():
+    payload = {"events": [_event("Wyndham Championship", _one_competitor(), status=FINAL)]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=NOW)
+
+    assert result == {}
+
+
+def test_get_leaderboard_returns_empty_dict_before_the_tournament_starts():
+    payload = {"events": [_event("Wyndham Championship", _one_competitor())]}
+    wednesday = datetime(2026, 8, 5, 20, 0)
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=wednesday)
+
+    assert result == {}
+
+
+def test_get_leaderboard_returns_empty_dict_after_the_tournament_window():
+    payload = {"events": [_event("Wyndham Championship", _one_competitor())]}
+    monday = datetime(2026, 8, 10, 9, 0)
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=monday)
+
+    assert result == {}
+
+
+def test_get_leaderboard_returns_board_on_the_first_day_of_the_window():
+    payload = {"events": [_event("Wyndham Championship", _one_competitor())]}
+    thursday = datetime(2026, 8, 6, 8, 0)
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=thursday)
+
+    assert result["tournament"] == "WYNDHAM"
+
+
+def test_get_leaderboard_returns_board_on_the_final_day_of_the_window():
+    payload = {"events": [_event("Wyndham Championship", _one_competitor())]}
+    sunday = datetime(2026, 8, 9, 17, 0)
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=sunday)
+
+    assert result["tournament"] == "WYNDHAM"
+
+
+def test_get_leaderboard_returns_empty_dict_when_dates_are_missing():
+    event = _event("Wyndham Championship", _one_competitor())
+    del event["date"]
+    payload = {"events": [event]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=NOW)
+
+    assert result == {}
+
+
+def test_get_leaderboard_returns_empty_dict_when_dates_are_malformed():
+    event = _event("Wyndham Championship", _one_competitor())
+    event["endDate"] = "not-a-date"
+    payload = {"events": [event]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard(now=NOW)
+
+    assert result == {}
+
+
+def test_get_leaderboard_defaults_now_to_the_current_local_time():
+    """The fetcher calls get_leaderboard() with no arguments, so the default
+    has to produce a usable comparison rather than raising."""
+    today = datetime.now().date()
+    payload = {"events": [_event("Wyndham Championship", _one_competitor(), start=today, end=today)]}
+
+    with patch("metro_display.golf.requests.get", return_value=_response(payload)):
+        result = get_leaderboard()
+
+    assert result["tournament"] == "WYNDHAM"
