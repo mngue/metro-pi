@@ -11,6 +11,7 @@ from .base import Base
 from .fetchers import build_store, start_all
 from .info_rotation import (
     InfoRotation,
+    available_types,
     format_golf_text,
     format_sports_text,
     format_stocks_text,
@@ -117,16 +118,18 @@ class MetroDisplay(Base):
         self, store, weather, tickers, rotation, animation, previous_info, now, delta
     ):
         """Row 23-32 shows a weather alert when there is one, otherwise it
-        rotates through stocks, sports, golf, and the cat."""
+        rotates through stocks, sports, golf, and the cat — minus whichever
+        of those have nothing to show right now (see available_types)."""
         alert = weather.get("alert", "")
         if alert:
             self._scroll_alert(tickers["alert"], now, delta, alert)
             return previous_info
 
         tickers["alert"].reset()
-        available = ["cat"] + [
-            name for name in ("stocks", "sports", "golf") if store[name].get()[0]
-        ]
+        available = available_types(
+            {name: store[name].get()[0] for name in InfoRotation.CONTENT_ORDER},
+            datetime.datetime.now(),
+        )
         info_type = rotation.current(now, available)
         if info_type != previous_info:
             tickers["info"].reset()
