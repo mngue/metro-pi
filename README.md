@@ -4,11 +4,7 @@
 
 A Raspberry Pi LED sign that shows live DC Metro arrivals, along with weather, news, stocks, sports, and golf.
 
-<!-- TODO: add a photo of the physical display here -->
-
-<img src="docs/images/emulator.gif" width="320" alt="Animated LED display showing the date, time, weather, scrolling tickers, a walking cat, and six rows of train arrivals">
-
-*Rendered from the app's own frame loop with sample data.*
+<img src="docs/images/display.jpg" width="600" alt="The LED display on a shelf, showing the date, time, weather, tickers, and four upcoming Green Line trains">
 
 ## What it shows
 
@@ -39,6 +35,10 @@ make run-local
 ```
 
 Open <http://localhost:8888/> to see the display in the browser. `make run-local-reload` does the same and restarts when files change.
+
+<img src="docs/images/emulator.gif" width="256" alt="Animated rendering of the display with scrolling tickers, a walking cat, and six rows of train arrivals">
+
+*Rendered from the app's own frame loop with sample data.*
 
 | Variable | Required | Source |
 |---|---|---|
