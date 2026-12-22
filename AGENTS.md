@@ -8,7 +8,10 @@ Shared instructions for AI coding agents working in this repository.
 # Install deps (Mac/dev)
 make install
 
-# Install deps (Pi - installs system packages first)
+# Set up a fresh Pi: system packages, rgbmatrix, boot config, systemd service
+bash scripts/setup-pi.sh              # --dry-run previews, --verify-only checks imports
+
+# Install deps into a venv on the Pi (not used by `make run` or the service)
 make install-pi
 
 # Run all tests
@@ -32,6 +35,8 @@ make service-status
 make service-logs
 make service-uninstall
 ```
+
+CI (`.github/workflows/tests.yml`) runs `make install` and `make test` on Python 3.11 and 3.13 for pushes to `main` and for pull requests. Tests must pass without hardware, API keys, or network access.
 
 ## Architecture
 
@@ -100,9 +105,9 @@ Source("mysource", [], _simple(mysource.get_data), 60),
 49-95   up to six train rows
 ```
 
-**`metro_display/base.py`** - thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` (in `app.py`) extends it; `python -m metro_display` is the entry point.
+**`metro_display/base.py`** - thin wrapper around `RGBMatrix` that parses all CLI `--led-*` flags and calls `self.run()`. `MetroDisplay` (in `app.py`) extends it; `python -m metro_display` is the entry point. It is adapted from `samplebase.py` in `rpi-rgb-led-matrix`, which is why this project is GPL-2.0-or-later; keep the attribution in its docstring.
 
-**Font loading** uses `FONTS_DIR` env var, defaulting to the bundled `fonts/` directory. Override in `.env` if fonts live elsewhere. `theme.fonts()` loads lazily on first call so importing `theme` doesn't hit the filesystem.
+**Font loading** uses `FONTS_DIR` env var, defaulting to the bundled `fonts/` directory. Override in `.env` if fonts live elsewhere. `theme.fonts()` loads lazily on first call so importing `theme` doesn't hit the filesystem. Only the two fonts it loads, `5x7.bdf` and `5x8.bdf`, are bundled. Both are public domain; check the license before adding another.
 
 ## Local Emulator
 
@@ -120,7 +125,7 @@ Required: `WMATA_KEY`, `OPENWEATHER_KEY`, `NEWS_KEY`.
 
 Optional:
 - `WMATA_STATION_CODE` — default `E02`.
-- `POLLEN_KEY` — Google Pollen API key. If unset, `weather.get_pollen` still gets called and will fail/raise on every attempt inside `_weather_factory`'s try/except, so pollen is simply omitted from the weather ticker forever; the rest of weather is unaffected.
+- `POLLEN_KEY` — Google Pollen API key. If unset, the API returns an error body with no `dailyInfo`, so `weather.get_pollen` returns `None` and pollen is left out of the weather ticker; the rest of weather is unaffected.
 - `FONTS_DIR` — defaults to the bundled `fonts/` directory.
 - `NO_ALERT_ANIMATION` — `cat` (default), `sleeping-cat`, `weather`, or `off`.
 - `METRO_DISPLAY_EMULATOR` — set to `1` to load `RGBMatrixEmulator` instead of Pi hardware. `make run-local` sets this for you; `tests/conftest.py` sets it before any test module imports, since `theme.py` calls `graphics.Color(...)` at module scope and would crash importing the real `rgbmatrix` on Mac otherwise. Don't delete that line in `conftest.py` — the failure mode if you do is an import-time crash on the first test that touches `theme`, `panels`, or `app`, not an obviously-related error.
@@ -128,6 +133,8 @@ Optional:
 `make run` loads `.env` and runs `sudo -E env PYTHONPATH=src python3 -m metro_display` to preserve the environment through privilege escalation and make the `src/` package importable. The systemd service uses `EnvironmentFile=` and `PYTHONPATH` for the same reason.
 
 ## Pi Deployment
+
+`scripts/setup-pi.sh` bootstraps a fresh Raspberry Pi OS image (Bookworm or newer, not a Pi 5) and is safe to re-run. `make run` and the systemd service both use the *system* `python3`, not the venv, so a new runtime dependency must be added to the script's apt packages and its `verify` import list as well as to `pyproject.toml`.
 
 The Pi requires `sudo` for GPIO access. When running manually from a checkout, preserve the environment and point Python at `src/`:
 
