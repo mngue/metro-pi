@@ -68,7 +68,7 @@ def test_setup_failure_sets_error_and_stops_the_thread():
     def factory():
         raise RuntimeError("could not resolve coords")
 
-    fetcher = PollingFetcher("flights", state, factory, interval=0.01)
+    fetcher = PollingFetcher("weather", state, factory, interval=0.01)
     fetcher.start()
     fetcher.join(timeout=1.0)
     assert fetcher.is_alive() is False
@@ -110,9 +110,9 @@ def test_factory_is_called_once_not_per_poll():
 from metro_display.fetchers import SOURCES, build_store, start_all
 
 
-def test_registry_covers_all_seven_sources():
+def test_registry_covers_all_six_sources():
     assert {s.name for s in SOURCES} == {
-        "trains", "weather", "news", "flights", "stocks", "sports", "golf",
+        "trains", "weather", "news", "stocks", "sports", "golf",
     }
 
 
@@ -121,7 +121,6 @@ def test_registry_intervals_match_source_cadence():
     assert intervals["trains"] == 10
     assert intervals["weather"] == 120
     assert intervals["news"] == 18000
-    assert intervals["flights"] == 30
     assert intervals["stocks"] == 300
     assert intervals["sports"] == 60
     assert intervals["golf"] == 120
@@ -132,7 +131,6 @@ def test_build_store_creates_a_state_per_source_with_its_default():
     assert store.trains.get() == ([], False)
     assert store.weather.get() == (None, False)
     assert store.news.get() == ("", False)
-    assert store.flights.get() == ([], False)
     assert store.stocks.get() == ([], False)
     assert store.sports.get() == ([], False)
     assert store.golf.get() == ({}, False)
@@ -188,16 +186,6 @@ def test_start_all_returns_one_running_fetcher_per_source():
                 for f in fetchers:
                     f.join(timeout=1.0)
                 assert all(f.is_alive() is False for f in fetchers)
-
-
-def test_flights_factory_prefers_env_coords_over_station(monkeypatch):
-    monkeypatch.setenv("FLIGHT_LAT", "38.5")
-    monkeypatch.setenv("FLIGHT_LON", "-77.5")
-    source = next(s for s in SOURCES if s.name == "flights")
-    with patch("metro_display.flights.get_nearby", return_value=[]) as mock_nearby:
-        fetch = source.factory()
-        fetch()
-    assert mock_nearby.call_args[0][0] == [38.5, -77.5]
 
 
 def test_weather_factory_resolves_station_coords_once(monkeypatch):
@@ -286,37 +274,4 @@ def test_weather_fetch_survives_first_coords_failure_and_retries_on_next_poll():
                 fetcher.join(timeout=1.0)
 
     assert state.get() == ({"temp": 70}, False)
-    assert len(coords_calls) >= 2  # the failed lookup was retried, not fatal
-
-
-def test_flights_factory_survives_first_coords_failure_and_retries_on_next_poll(monkeypatch):
-    """Same boot-race scenario as weather, for the flights fetcher — the
-    other thread F1 identified as permanently killable."""
-    monkeypatch.delenv("FLIGHT_LAT", raising=False)
-    monkeypatch.delenv("FLIGHT_LON", raising=False)
-    source = next(s for s in SOURCES if s.name == "flights")
-    coords_calls = []
-
-    def coords_side_effect():
-        coords_calls.append(1)
-        if len(coords_calls) == 1:
-            raise RuntimeError("network not up yet")
-        return [38.9, -77.0]
-
-    with patch("metro_display.trains.get_station_coords", side_effect=coords_side_effect):
-        with patch(
-            "metro_display.flights.get_nearby", return_value=[{"callsign": "AA1"}]
-        ):
-            state = SourceState([])
-            fetcher = PollingFetcher("flights", state, source.factory, interval=0.01)
-            fetcher.start()
-            for _ in range(200):
-                if state.get() == ([{"callsign": "AA1"}], False):
-                    break
-                threading.Event().wait(0.01)
-            assert fetcher.is_alive()  # first failure did not kill the thread
-            fetcher.stop()
-            fetcher.join(timeout=1.0)
-
-    assert state.get() == ([{"callsign": "AA1"}], False)
     assert len(coords_calls) >= 2  # the failed lookup was retried, not fatal

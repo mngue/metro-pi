@@ -44,7 +44,7 @@ class MetroDisplay(Base):
 
         tickers = {
             name: Ticker(layout.TICKER_HOLD)
-            for name in ("weather", "news", "flights", "alert", "info")
+            for name in ("weather", "news", "alert", "info")
         }
         animation = animation_from_env()
         rotation = InfoRotation()
@@ -73,7 +73,6 @@ class MetroDisplay(Base):
                 )
                 weather, _ = store.weather.get()
                 news, _ = store.news.get()
-                flights, _ = store.flights.get()
 
                 if weather is not None:
                     panels.draw_weather(self.canvas, weather)
@@ -85,7 +84,6 @@ class MetroDisplay(Base):
                     panels.draw_headers(self.canvas)
                     panels.draw_trains(self.canvas, trains)
 
-                self._scroll(tickers["flights"], now, delta, panels.draw_flights, flights)
                 if news:
                     self._scroll(tickers["news"], now, delta, panels.draw_news, news)
 
