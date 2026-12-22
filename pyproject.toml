@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "metro-display"
 version = "0.1.0"
 description = "Raspberry Pi LED panel display — metro arrivals, weather, and news"
+license = { text = "GPL-2.0-or-later" }
 requires-python = ">=3.7"
 dependencies = [
     "requests",

@@ -1,3 +1,9 @@
+"""Command-line matrix setup.
+
+Adapted from bindings/python/samples/samplebase.py in rpi-rgb-led-matrix
+(https://github.com/hzeller/rpi-rgb-led-matrix), (c) Henner Zeller,
+licensed GPL-2.0-or-later. Modified for this project from May 2026.
+"""
 import argparse
 import sys
 
