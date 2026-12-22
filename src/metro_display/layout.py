@@ -7,8 +7,7 @@ Row map, top to bottom:
     23-32   alert ticker / rotating info slot / cat animation
     39      news ticker
     48      train column headers
-    49-88   up to five train rows
-    88-94   flight ticker
+    49-95   up to six train rows
 """
 
 # Header block
@@ -26,17 +25,11 @@ NEWS_Y = 39
 HEADER_Y = 48
 TRAIN_BASE_Y = 55
 TRAIN_ROW_H = 8
-MAX_TRAIN_ROWS = 5
+MAX_TRAIN_ROWS = 6
 LINE_BAR_X = (1, 2)          # two 1px columns forming the line-color bar
 HEADER_LN_X = 1
 HEADER_DEST_X = 15
 HEADER_MIN_OFFSET = 15       # from the right edge
-
-# Flight ticker
-FLIGHT_TICKER_Y = 94         # text baseline
-FLIGHT_CHIP_Y = 88           # top of the airline livery chip
-FLIGHT_CHIP_H = 6            # chip height, matching glyph ink rows 88-93
-FLIGHT_CHIP_W = 4
 
 # Text metrics
 CHAR_W = 5                   # both fonts are 5px wide, fixed

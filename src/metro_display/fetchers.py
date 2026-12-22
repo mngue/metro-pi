@@ -12,14 +12,13 @@ a factory failure there would permanently kill the thread with no
 retry. Instead, resolve such things lazily inside the returned fetch
 closure (caching the result once it succeeds) so a coords failure is
 just an ordinary transient fetch failure that the poll loop retries on
-its normal interval. See `_flights_factory` and `_weather_factory`.
+its normal interval. See `_weather_factory`.
 """
-import os
 import threading
 import time
 from collections import namedtuple
 
-from . import flights, golf, news, sports, stocks, trains, weather
+from . import golf, news, sports, stocks, trains, weather
 from .store import DataStore
 
 
@@ -60,7 +59,6 @@ class PollingFetcher(threading.Thread):
 
 WEATHER_INTERVAL = 120
 POLLEN_INTERVAL = 21600  # 6h — pollen barely moves; weather polls far faster
-FLIGHT_RADIUS_DEFAULT = 10
 
 Source = namedtuple("Source", "name default factory interval")
 
@@ -68,31 +66,6 @@ Source = namedtuple("Source", "name default factory interval")
 def _simple(fetch):
     """Adapt a zero-arg fetch function to the factory protocol."""
     return lambda: fetch
-
-
-def _flights_factory():
-    """Prefers FLIGHT_LAT/FLIGHT_LON (reading env vars cannot fail, so this
-    stays eager); otherwise falls back to the station lookup, resolved
-    lazily on first fetch and cached, so a coords failure at boot (network
-    not up yet) is an ordinary retryable poll failure rather than a
-    permanent one."""
-    radius = int(os.environ.get("FLIGHT_RADIUS_NM", FLIGHT_RADIUS_DEFAULT))
-    state = {"coords": _env_flight_coords()}
-
-    def fetch():
-        if state["coords"] is None:
-            state["coords"] = trains.get_station_coords()
-        return flights.get_nearby(state["coords"], radius)
-
-    return fetch
-
-
-def _env_flight_coords():
-    lat = os.environ.get("FLIGHT_LAT")
-    lon = os.environ.get("FLIGHT_LON")
-    if lat and lon:
-        return [float(lat), float(lon)]
-    return None
 
 
 def _weather_factory(pollen_interval=POLLEN_INTERVAL):
@@ -131,7 +104,6 @@ SOURCES = (
     Source("trains",  [],   _simple(trains.get_predictions),  10),
     Source("weather", None, _weather_factory,                 WEATHER_INTERVAL),
     Source("news",    "",   _simple(news.get_news),           18000),
-    Source("flights", [],   _flights_factory,                 30),
     Source("stocks",  [],   _simple(stocks.get_indices),      300),
     Source("sports",  [],   _simple(sports.get_active_teams), 60),
     Source("golf",    {},   _simple(golf.get_leaderboard),    120),

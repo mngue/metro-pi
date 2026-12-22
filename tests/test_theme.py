@@ -41,22 +41,5 @@ def test_rail_colors_cover_the_four_served_lines():
     assert set(theme.RAIL_COLORS) == {"GR", "YL", "RD", "BL"}
 
 
-def test_airline_default_is_a_distinct_neutral_grey_palette():
-    # dict.get(missing_key, default) is default holds for any dict/default,
-    # so that alone proves nothing about AIRLINE_DEFAULT's contents. Pin the
-    # actual palette: a real 2-band grey RGB palette, and not accidentally
-    # aliased to the regional-feeder palette or any named airline's livery.
-    assert theme.AIRLINE_DEFAULT == [(100, 100, 100), (160, 160, 160)]
-    assert len(theme.AIRLINE_DEFAULT) == 2
-    assert all(len(band) == 3 for band in theme.AIRLINE_DEFAULT)
-    assert theme.AIRLINE_DEFAULT not in theme.AIRLINE_COLORS.values()
-
-
-def test_regional_feeders_share_one_neutral_palette():
-    regionals = ["RPA", "ENY", "JIA", "SKW", "GJS", "AWI"]
-    palettes = {id(theme.AIRLINE_COLORS[code]) for code in regionals}
-    assert len(palettes) == 1
-
-
 def test_fonts_are_loaded_once_and_cached():
     assert theme.fonts() is theme.fonts()

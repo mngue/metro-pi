@@ -4,7 +4,6 @@ the caller's Ticker knows whether it needs to scroll."""
 import time
 
 from . import layout, theme
-from .flight_ticker import flight_strip_layout
 from .matrix_backend import graphics
 from .no_alert_animation import (
     ALERT_ANIMATION_Y,
@@ -82,20 +81,6 @@ def draw_info(canvas, text, x):
     )
 
 
-def draw_flights(canvas, flights, x):
-    """Draws the bottom flight strip; returns its total width."""
-    strip = flight_strip_layout(flights, x)
-    for segment in strip["segments"]:
-        if segment["has_dot"]:
-            palette = theme.AIRLINE_COLORS.get(segment["airline"], theme.AIRLINE_DEFAULT)
-            _draw_livery_chip(canvas, segment["dot_x"], palette)
-        graphics.DrawText(
-            canvas, theme.fonts().body, segment["text_x"],
-            layout.FLIGHT_TICKER_Y, theme.ORANGE, segment["text"],
-        )
-    return strip["total_width"]
-
-
 def draw_alert(canvas, alert, x, now):
     """Draws the alert text flanked by two cats; returns the strip width."""
     strip = alert_cat_strip_layout(x, 0)
@@ -118,12 +103,3 @@ def _draw_cat_at(canvas, x, now):
         now, x, ALERT_ANIMATION_Y, canvas.width, mirror=True
     ):
         canvas.SetPixel(px, py, r, g, b)
-
-
-def _draw_livery_chip(canvas, x, palette):
-    """A full-height airline chip: 2-3 stacked color bands, like a tail fin."""
-    bands = len(palette)
-    for dy in range(layout.FLIGHT_CHIP_H):
-        r, g, b = palette[dy * bands // layout.FLIGHT_CHIP_H]
-        for dx in range(layout.FLIGHT_CHIP_W):
-            canvas.SetPixel(x + dx, layout.FLIGHT_CHIP_Y + dy, r, g, b)
